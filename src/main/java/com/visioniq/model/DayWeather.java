@@ -1,8 +1,5 @@
 package com.visioniq.model;
 
-/**
- * Weather forecast data for a specific day and location along a shipment journey.
- */
 public class DayWeather {
     private int day;
     private String date;
@@ -13,6 +10,9 @@ public class DayWeather {
     private Integer humidity;
     private String advisory;
     private boolean forecastAvailable;
+    private String source;
+    private String fetchedAt;
+    private String displayTimestamp;
 
     public DayWeather() {}
 
@@ -42,5 +42,13 @@ public class DayWeather {
 
     public boolean isForecastAvailable() { return forecastAvailable; }
     public void setForecastAvailable(boolean forecastAvailable) { this.forecastAvailable = forecastAvailable; }
-}
 
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+
+    public String getFetchedAt() { return fetchedAt; }
+    public void setFetchedAt(String fetchedAt) { this.fetchedAt = fetchedAt; }
+
+    public String getDisplayTimestamp() { return displayTimestamp; }
+    public void setDisplayTimestamp(String displayTimestamp) { this.displayTimestamp = displayTimestamp; }
+}

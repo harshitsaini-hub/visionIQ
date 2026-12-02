@@ -7,14 +7,20 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class RouteRequest {
-    
-    @NotBlank(message = "Origin pincode is required")
-    @Pattern(regexp = "^[1-9][0-9]{5}$", message = "Invalid origin pincode")
+
+    @NotBlank(message = "Origin location is required")
+    @Pattern(
+            regexp = "^([1-9][0-9]{5}|[A-Za-z][A-Za-z\\s'-]{1,59}|[A-Za-z][A-Za-z\\s'-]{1,59}\\s*\\([1-9][0-9]{5}\\))$",
+            message = "Invalid origin format: enter a city name (letters/spaces only) or a 6-digit Indian PIN code"
+    )
     @Schema(example = "110001")
     private String origin;
 
-    @NotBlank(message = "Destination pincode is required")
-    @Pattern(regexp = "^[1-9][0-9]{5}$", message = "Invalid destination pincode")
+    @NotBlank(message = "Destination location is required")
+    @Pattern(
+            regexp = "^([1-9][0-9]{5}|[A-Za-z][A-Za-z\\s'-]{1,59}|[A-Za-z][A-Za-z\\s'-]{1,59}\\s*\\([1-9][0-9]{5}\\))$",
+            message = "Invalid destination format: enter a city name (letters/spaces only) or a 6-digit Indian PIN code"
+    )
     @Schema(example = "400001")
     private String destination;
 
@@ -24,7 +30,7 @@ public class RouteRequest {
     private String cargoType;
 
     @Size(max = 80, message = "Custom cargo type must be at most 80 characters")
-    @Schema(example = "handmade pottery", description = "Required when cargoType is 'Other'")
+    @Schema(example = "handmade pottery")
     private String customCargoType;
 
     @NotBlank(message = "Priority is required")
@@ -54,9 +60,6 @@ public class RouteRequest {
     public String getCustomCargoType() { return customCargoType; }
     public void setCustomCargoType(String customCargoType) { this.customCargoType = customCargoType; }
 
-    /**
-     * Returns the effective cargo type — uses customCargoType when cargoType is "Other".
-     */
     public String getEffectiveCargoType() {
         if ("Other".equalsIgnoreCase(cargoType) && customCargoType != null && !customCargoType.trim().isEmpty()) {
             return customCargoType.trim();

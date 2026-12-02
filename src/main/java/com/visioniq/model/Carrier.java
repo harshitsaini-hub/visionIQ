@@ -33,7 +33,8 @@ public class Carrier {
     @Column(nullable = false)
     private boolean activeStatus = true;
 
-    // Getters and Setters
+    @Column(nullable = false)
+    private boolean coldChainCapable = false;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -61,4 +62,7 @@ public class Carrier {
 
     public boolean isActiveStatus() { return activeStatus; }
     public void setActiveStatus(boolean activeStatus) { this.activeStatus = activeStatus; }
+
+    public boolean isColdChainCapable() { return coldChainCapable; }
+    public void setColdChainCapable(boolean coldChainCapable) { this.coldChainCapable = coldChainCapable; }
 }

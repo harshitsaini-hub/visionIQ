@@ -14,18 +14,21 @@ public class JsonUtil {
         if (raw == null || raw.isBlank()) return raw;
         String cleaned = raw.replace("```json", "").replace("```", "").trim();
 
-        // Try extracting JSON object
         int objStart = cleaned.indexOf("{");
-        int objEnd = cleaned.lastIndexOf("}");
-        if (objStart != -1 && objEnd != -1 && objEnd > objStart) {
-            return cleaned.substring(objStart, objEnd + 1);
+        int arrStart = cleaned.indexOf("[");
+
+        if (arrStart != -1 && (objStart == -1 || arrStart < objStart)) {
+            int arrEnd = cleaned.lastIndexOf("]");
+            if (arrEnd > arrStart) {
+                return cleaned.substring(arrStart, arrEnd + 1);
+            }
         }
 
-        // Try extracting JSON array
-        int arrStart = cleaned.indexOf("[");
-        int arrEnd = cleaned.lastIndexOf("]");
-        if (arrStart != -1 && arrEnd != -1 && arrEnd > arrStart) {
-            return cleaned.substring(arrStart, arrEnd + 1);
+        if (objStart != -1) {
+            int objEnd = cleaned.lastIndexOf("}");
+            if (objEnd > objStart) {
+                return cleaned.substring(objStart, objEnd + 1);
+            }
         }
 
         return cleaned;

@@ -707,8 +707,6 @@ button {
   color: var(--color-slate-500);
   font-weight: 500;
 }
-  font-weight: 500;
-}
 
 /* ============================================================
    Architecture & Feature Cards (Reworked & Sharp)
@@ -746,8 +744,8 @@ button {
 
 .architecture-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
 }
 
 .arch-card {
@@ -799,6 +797,16 @@ button {
 .arch-card.step-4::after { background: #F59E0B; }
 .arch-card.step-4 .arch-icon-box { background: #FFFBEB; border-color: #FDE68A; color: #D97706; }
 .arch-card.step-4 .arch-step-badge { color: #B45309; background: #FFFBEB; border-color: #FDE68A; }
+
+/* Step 05: Corridor Sequencing & Failover (Cyan/Teal) */
+.arch-card.step-5::after { background: #06B6D4; }
+.arch-card.step-5 .arch-icon-box { background: #ECFEFF; border-color: #A5F3FC; color: #0891B2; }
+.arch-card.step-5 .arch-step-badge { color: #0E7490; background: #ECFEFF; border-color: #A5F3FC; }
+
+/* Step 06: Statutory Waybill & Export (Indigo) */
+.arch-card.step-6::after { background: #6366F1; }
+.arch-card.step-6 .arch-icon-box { background: #EEF2FF; border-color: #C7D2FE; color: #4F46E5; }
+.arch-card.step-6 .arch-step-badge { color: #4338CA; background: #EEF2FF; border-color: #C7D2FE; }
 
 .arch-step-badge {
   position: absolute;
@@ -958,6 +966,9 @@ button {
   .metrics-ribbon {
     grid-template-columns: repeat(2, 1fr);
   }
+  .architecture-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 768px) {
@@ -983,6 +994,9 @@ button {
   .metrics-ribbon {
     grid-template-columns: 1fr;
     gap: 1rem;
+  }
+  .architecture-grid {
+    grid-template-columns: 1fr;
   }
   .hero-actions {
     flex-direction: column;

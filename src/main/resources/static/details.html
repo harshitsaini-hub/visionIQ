@@ -14,7 +14,6 @@
 <body>
   <div class="page-transition-overlay" id="page-transition"></div>
 
-  <!-- Navigation -->
   <header class="top-nav">
     <div class="nav-inner">
       <a href="index.html" class="brand-wrapper">
@@ -45,24 +44,23 @@
 
   <main class="main-content" style="padding-top: 6.5rem;">
     <div class="details-content">
-      
-      <!-- Official Printable Manifest Header (Visible on Print/Export) -->
+
       <div class="print-manifest-header print-only">
         <div class="manifest-letterhead">
           <div class="manifest-brand">
             <div class="manifest-brand-title">visionIQ</div>
-            <div class="manifest-brand-sub">MULTI-MODAL FREIGHT INTELLIGENCE NETWORK • INDIA CORRIDOR</div>
+            <div class="manifest-brand-sub">MULTI-MODAL FREIGHT INTELLIGENCE NETWORK &bull; INDIA CORRIDOR</div>
           </div>
           <div class="manifest-meta-box">
             <div><strong>DOCUMENT:</strong> OFFICIAL CONSIGNMENT WAYBILL &amp; MANIFEST</div>
-            <div><strong>WAYBILL REF:</strong> <span id="printWaybillNo">VIQ-WB-2026-849201</span></div>
-            <div><strong>DATE / TIME:</strong> <span id="printIssueDateTime">23 Nov 2026, 20:30 IST</span></div>
-            <div><strong>LEGAL STANDARD:</strong> Carriage by Road Act 2007 &amp; CMVR Rule 138</div>
+            <div><strong>WAYBILL REF:</strong> <span id="printWaybillNo">VIQ-WB-2026-000000</span></div>
+            <div><strong>DATE / TIME:</strong> <span id="printIssueDateTime">--</span></div>
+            <div><strong>LEGAL STANDARD:</strong> Carriage by Road Act 2007 &amp; CGST Rule 138</div>
           </div>
         </div>
         <div class="manifest-barcode-strip">
           <div class="barcode-graphic">||||| | |||| ||| |||||| | ||||| || ||||||| ||| |||| |</div>
-          <div class="barcode-caption">SECURITY ENCRYPTED ROUTING CODE • VERIFIED BY GEMINI 2.5 TELEMETRY ENGINE</div>
+          <div class="barcode-caption">PROVENANCE VERIFIED &bull; MODEL-SIMULATED TARIFF &amp; LIVE OPENWEATHER TELEMETRY</div>
         </div>
       </div>
 
@@ -75,14 +73,12 @@
           Final Logistics <span class="accent-text">Shipment Dossier</span>
         </h1>
         <p class="hero-subtext" style="margin-bottom: 2rem;">
-          Review carrier specifications, corridor weather conditions, and transport parameters.
+          Review model-simulated carrier assumptions, deterministic formula derivations, and corridor telemetry.
         </p>
       </div>
 
-      <!-- Two-Column Dossier Grid -->
       <div class="details-grid">
-        
-        <!-- Left: Selected Carrier Specifications -->
+
         <article class="details-card">
           <div class="details-card-header">
             <h2 class="details-card-title">
@@ -98,21 +94,22 @@
               <span class="details-item-val" style="color: var(--color-primary); font-weight: 700;" id="carrierName">—</span>
             </div>
             <div class="details-item">
-              <span class="details-item-label">Transport Mode</span>
+              <span class="details-item-label">Transport Mode &amp; Cold Chain</span>
               <span class="details-item-val" id="carrierMode">—</span>
             </div>
             <div class="details-item">
-              <span class="details-item-label">Estimated Transit Duration</span>
+              <span class="details-item-label">Estimated Transit (Simulated)</span>
               <span class="details-item-val" id="carrierTransit">—</span>
             </div>
             <div class="details-item">
-              <span class="details-item-label">Benchmarked Freight Tariff</span>
+              <span class="details-item-label">Estimated Tariff (Simulated)</span>
               <span class="details-item-val" style="color: var(--color-primary); font-weight: 700;" id="carrierCost">—</span>
             </div>
             <div class="details-item">
-              <span class="details-item-label">Vulnerability Risk Score</span>
+              <span class="details-item-label">Vulnerability Risk Index</span>
               <span class="details-item-val" id="carrierRisk">—</span>
             </div>
+            <div id="complianceAlertRow" class="details-item" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 0.65rem 0.75rem; border-radius: var(--radius-xs); color: #991B1B; font-size: 0.8rem; font-weight: 600;"></div>
             <div class="details-item" style="flex-direction: column; align-items: flex-start; gap: 0.35rem; padding-top: 0.85rem;">
               <span class="details-item-label">Recommendation Factors:</span>
               <div style="background: var(--bg-surface-subtle); border: 1px solid var(--border-color); padding: 0.75rem; border-radius: var(--radius-sm); font-size: 0.825rem; color: var(--color-slate-700); line-height: 1.5; width: 100%;" id="carrierAiReason">
@@ -122,14 +119,13 @@
           </div>
         </article>
 
-        <!-- Right: Consignment Parameters -->
         <article class="details-card">
           <div class="details-card-header">
             <h2 class="details-card-title">
               <span class="material-symbols-outlined">receipt_long</span>
-              Consignment Profile
+              Consignment &amp; Formula Audit
             </h2>
-            <span style="font-size: 0.75rem; font-family: var(--font-mono); color: var(--color-slate-500);">VERIFIED</span>
+            <span style="font-size: 0.72rem; font-family: var(--font-mono); color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">MODEL-SIMULATED</span>
           </div>
 
           <div class="details-list">
@@ -142,49 +138,43 @@
               <span class="details-item-val" id="shipDestination">—</span>
             </div>
             <div class="details-item">
+              <span class="details-item-label">Corridor Distance (Haversine)</span>
+              <span class="details-item-val" id="shipDistance">—</span>
+            </div>
+            <div class="details-item">
               <span class="details-item-label">Cargo Classification</span>
               <span class="details-item-val" style="color: var(--color-primary); font-weight: 700;" id="shipCargo">—</span>
             </div>
             <div class="details-item">
-              <span class="details-item-label">Priority Strategy</span>
-              <span class="details-item-val" id="shipPriority">BALANCED</span>
+              <span class="details-item-label">Priority &amp; Special Handling</span>
+              <span class="details-item-val" id="shipHandling">—</span>
             </div>
-            <div class="details-item">
-              <span class="details-item-label">Fragile Consignment</span>
-              <span class="details-item-val" id="shipFragile">No</span>
-            </div>
-            <div class="details-item">
-              <span class="details-item-label">Cold Chain / Perishable</span>
-              <span class="details-item-val" id="shipPerishable">No</span>
-            </div>
-            <div class="details-item">
-              <span class="details-item-label">Analysis Timestamp</span>
-              <span class="details-item-val" style="font-size: 0.8rem; font-family: var(--font-mono); color: var(--text-subtle);" id="shipTimestamp">Live</span>
+            <div class="details-item" style="flex-direction: column; align-items: flex-start; gap: 0.25rem;">
+              <span class="details-item-label">Formula Derivations &amp; Provenance:</span>
+              <div id="formulaAuditBox" style="background: #F8FAFC; border: 1px solid var(--border-color); padding: 0.65rem 0.75rem; border-radius: var(--radius-xs); font-family: var(--font-mono); font-size: 0.71rem; color: var(--color-slate-700); line-height: 1.5; width: 100%;">
+                —
+              </div>
             </div>
           </div>
         </article>
 
       </div>
 
-      <!-- Step-by-Step Waypoint Roadmap -->
       <section class="journey-timeline-card">
         <div class="details-card-header">
           <h2 class="details-card-title">
             <span class="material-symbols-outlined">alt_route</span>
             Corridor Waypoints &amp; Environmental Telemetry
           </h2>
-          <span style="font-size: 0.75rem; color: #10B981; font-weight: 600;">Optimal Highway / Rail Corridor</span>
+          <span id="dossierTelemetryStatus" style="font-size: 0.75rem; color: #059669; font-weight: 600;">Provenance Verifying...</span>
         </div>
 
-        <div class="journey-stops-list" id="journeyStopsList">
-          <!-- Populated dynamically -->
-        </div>
+        <div class="journey-stops-list" id="journeyStopsList"></div>
       </section>
 
-      <!-- Official Printable Manifest Statutory Footer (Visible on Print/Export) -->
       <div class="print-manifest-footer print-only">
         <div class="manifest-statutory-notice">
-          <strong>STATUTORY CONSIGNMENT DECLARATION:</strong> This electronic freight consignment manifest and multi-modal routing waybill is generated by the visionIQ intelligent logistics decision-support engine pursuant to Section 9 of the Carriage by Road Act 2007 and Central Motor Vehicles Rules (CMVR) Rule 138. The carrier allocation, spatial candidate corridor sequence, and dynamic risk index have been algorithmically validated and cross-referenced with live OpenWeather meteorological telemetry.
+          <strong>STATUTORY CONSIGNMENT DECLARATION &amp; MODEL PROVENANCE:</strong> This electronic freight consignment manifest is generated by the visionIQ decision-support engine pursuant to Section 9 of the Carriage by Road Act 2007 and CGST Rule 138 (e-Way Bill) guidelines. Tariff and ETA values displayed are deterministic formula estimates (not binding live carrier quotes); meteorological telemetry reflects live OpenWeather API observations with explicit fetch timestamps where available.
         </div>
         <div class="manifest-signatures-grid">
           <div class="signature-box">
@@ -204,12 +194,11 @@
           </div>
         </div>
         <div class="manifest-watermark-row">
-          <span>FINAL YEAR MAJOR PROJECT • ACADEMIC PROTOTYPE FOR MULTI-MODAL LOGISTICS OPTIMIZATION</span>
-          <span>SYSTEM GENERATED • PAGE 1 OF 1</span>
+          <span>FINAL YEAR MAJOR PROJECT &bull; MULTI-MODAL LOGISTICS DECISION ENGINE</span>
+          <span>SYSTEM GENERATED &bull; PAGE 1 OF 1</span>
         </div>
       </div>
 
-      <!-- Actions Ribbon -->
       <div class="details-actions">
         <button class="btn-book" type="button" onclick="confirmBooking()">
           <span class="material-symbols-outlined">check_circle</span>
@@ -219,6 +208,10 @@
           <span class="material-symbols-outlined">print</span>
           1-Click Export Waybill / Print Manifest (PDF)
         </button>
+        <a id="carrierVisitBtn" class="btn-secondary-action" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
+          <span class="material-symbols-outlined">open_in_new</span>
+          Carrier Portal
+        </a>
         <a href="shipment.html" class="btn-secondary-action">
           <span class="material-symbols-outlined">restart_alt</span>
           Plan Another Route
@@ -231,7 +224,7 @@
   <footer class="site-footer">
     <div class="footer-inner" style="text-align: center;">
       <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-        © 2026 visionIQ — AI Multi-Modal Logistics Decision-Support Platform.
+        &copy; 2026 visionIQ — Multi-Modal Logistics Decision-Support Platform.
       </p>
       <div style="display: flex; justify-content: center; gap: 1.5rem; font-size: 0.8rem; color: var(--text-subtle);">
         <a href="privacy.html" class="footer-link">Privacy Policy</a>
@@ -248,11 +241,13 @@
         if (overlay) overlay.classList.add('hidden');
       }, 50);
 
-      const selectedCarrierRaw = sessionStorage.getItem('visioniqSelectedCarrier') || sessionStorage.getItem('erlSelectedCarrier');
-      const requestRaw = sessionStorage.getItem('visioniqResult') || sessionStorage.getItem('erlResult');
+      const selectedCarrierRaw = sessionStorage.getItem('visioniqSelectedCarrier');
+      const requestRaw = sessionStorage.getItem('visioniqResult');
+      const routeMetaRaw = sessionStorage.getItem('visioniqRouteMeta');
 
       const carrier = selectedCarrierRaw ? JSON.parse(selectedCarrierRaw) : null;
       const request = requestRaw ? JSON.parse(requestRaw) : null;
+      const routeMeta = routeMetaRaw ? JSON.parse(routeMetaRaw) : {};
 
       if (!request && !carrier) {
         window.location.href = 'shipment.html';
@@ -261,94 +256,191 @@
 
       const origin = request ? (request.originCity || request.origin || 'Origin Hub') : 'Origin Hub';
       const dest = request ? (request.destCity || request.destination || 'Destination Hub') : 'Destination Hub';
+      const displayCargo = request ? (request.displayCargo || (request.cargoType === 'Other' && request.customCargoType ? request.customCargoType : request.cargoType) || 'General Cargo') : 'General Cargo';
 
-      document.getElementById('routeLabel').textContent = `${origin} → ${dest}`;
+      document.getElementById('routeLabel').textContent = `${origin} \u2192 ${dest}`;
 
-      // Populate Request Parameters
       if (request) {
         document.getElementById('shipOrigin').textContent = `${origin} (${request.origin || '—'})`;
         document.getElementById('shipDestination').textContent = `${dest} (${request.destination || '—'})`;
-        document.getElementById('shipCargo').textContent = request.cargoType || 'General Cargo';
-        document.getElementById('shipPriority').textContent = request.priority || 'BALANCED';
-        document.getElementById('shipFragile').textContent = request.fragile ? 'Yes (Shock-Dampened)' : 'Standard';
-        document.getElementById('shipPerishable').textContent = request.perishable ? 'Yes (Temperature Monitored)' : 'No';
-        document.getElementById('shipTimestamp').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' IST';
+        const distVal = carrier && carrier.corridorDistanceKm ? carrier.corridorDistanceKm : (routeMeta.corridorDistanceKm || 0);
+        document.getElementById('shipDistance').textContent = distVal > 0 ? `${distVal} km` : 'Intra-city / N/A';
+        document.getElementById('shipCargo').textContent = displayCargo;
+        const handlingFlags = [
+          request.priority || 'BALANCED',
+          request.fragile ? 'Fragile' : 'Standard',
+          request.perishable ? 'Cold Chain Required' : 'Ambient'
+        ];
+        document.getElementById('shipHandling').textContent = handlingFlags.join(' \u2022 ');
       }
 
-      // Populate Carrier Details
       if (carrier) {
-        document.getElementById('carrierName').textContent = carrier.name || 'Verified Express Carrier';
-        document.getElementById('carrierMode').textContent = `${carrier.mode || 'Surface'} Transit`;
-        document.getElementById('carrierTransit').textContent = `${carrier.estimatedDays ?? 2} Business Days`;
-        document.getElementById('carrierCost').textContent = `₹${carrier.costPerKg ?? 45}/kg`;
-        document.getElementById('carrierRisk').textContent = `${carrier.riskScore ?? 15} / 100 (Safe)`;
-        document.getElementById('carrierAiReason').textContent = carrier.aiReason || 'Selected by Gemini reasoning engine as optimal choice for transit speed, cost trade-off, and low vibration.';
-        
+        document.getElementById('carrierName').textContent = carrier.name || 'Carrier';
+        document.getElementById('carrierMode').textContent = `${carrier.mode || 'Surface'} Transit (${carrier.coldChainCapable ? 'Cold-Chain Ready' : 'Non-Refrigerated'})`;
+        const days = carrier.estimatedDays ?? 2;
+        document.getElementById('carrierTransit').textContent = `${days} ${days === 1 ? 'Business Day' : 'Business Days'} (Model Estimate)`;
+        const costVal = Number(carrier.costPerKg ?? 45);
+        const formattedCost = Number.isInteger(costVal) ? costVal : costVal.toFixed(2);
+        document.getElementById('carrierCost').textContent = `\u20B9${formattedCost}/kg (Simulated)`;
+
+        const riskVal = carrier.riskScore ?? Math.max(0, Math.round(100 - (carrier.score ?? 85)));
+        const riskText = riskVal <= 25 ? 'Low Risk' : (riskVal <= 45 ? 'Moderate Risk' : 'Elevated Risk');
+        document.getElementById('carrierRisk').textContent = `${riskVal} / 100 (${riskText})`;
+
+        if (carrier.complianceWarning) {
+          const alertEl = document.getElementById('complianceAlertRow');
+          alertEl.textContent = carrier.complianceWarning;
+          alertEl.style.display = 'flex';
+        }
+
+        const insightText = carrier.aiInsight || carrier.explanation || 'Evaluated across distance formula and live telemetry.';
+        const reasons = Array.isArray(carrier.aiReasons) ? carrier.aiReasons.filter(Boolean) : [];
+        const reasonEl = document.getElementById('carrierAiReason');
+        if (reasons.length > 0) {
+          reasonEl.innerHTML = `<div style="margin-bottom: 0.45rem;">${insightText}</div>`
+            + `<ul style="margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; color: var(--color-slate-600);">`
+            + reasons.map(r => `<li>${r}</li>`).join('')
+            + `</ul>`;
+        } else {
+          reasonEl.textContent = insightText;
+        }
+
+        const auditLines = [];
+        auditLines.push(`<div><strong>Endpoints:</strong> ${routeMeta.originSource || 'Deterministic Hub Registry (cities.json)'}</div>`);
+        if (carrier.tariffFormula) auditLines.push(`<div><strong>Tariff:</strong> ${carrier.tariffFormula}</div>`);
+        if (carrier.etaFormula) auditLines.push(`<div><strong>ETA:</strong> ${carrier.etaFormula}</div>`);
+        if (carrier.scoreBreakdown) auditLines.push(`<div><strong>Scoring:</strong> ${carrier.scoreBreakdown}</div>`);
+        if (carrier.waypointSource) auditLines.push(`<div><strong>Waypoints:</strong> ${carrier.waypointSource}</div>`);
+        if (carrier.telemetryTimestamp) auditLines.push(`<div><strong>Telemetry Sync:</strong> ${carrier.telemetryTimestamp}</div>`);
+        document.getElementById('formulaAuditBox').innerHTML = auditLines.length > 0
+          ? auditLines.join('')
+          : 'Deterministic formula assumptions: Haversine corridor distance \u00D7 mode rate + weather/cold-chain penalty.';
+
         const gradeBadge = document.getElementById('carrierGradeBadge');
         if (gradeBadge) {
-          gradeBadge.textContent = `Grade ${carrier.safetyGrade || 'A'}`;
+          const gradeVal = carrier.grade || 'B';
+          gradeBadge.textContent = `Grade ${gradeVal}`;
+          gradeBadge.className = 'carrier-grade-badge ' + (gradeVal.startsWith('A') ? 'grade-A' : (gradeVal === 'B' ? 'grade-B' : (gradeVal === 'C' ? 'grade-C' : 'grade-D')));
+        }
+
+        const visitBtn = document.getElementById('carrierVisitBtn');
+        if (visitBtn && carrier.website) {
+          visitBtn.href = carrier.website;
+          visitBtn.innerHTML = `<span class="material-symbols-outlined">open_in_new</span> Visit ${carrier.name} Portal`;
+          visitBtn.style.display = 'inline-flex';
         }
       }
 
-      // Render Step-by-Step Waypoints
-      renderWaypoints(origin, dest, carrier ? carrier.mode : 'Road');
+      renderWaypoints(carrier, origin, dest, carrier ? carrier.mode : 'Road');
     });
 
-    function renderWaypoints(origin, dest, mode) {
+    function getWeatherEmoji(cond) {
+      if (!cond) return '&#9925;';
+      const c = cond.toLowerCase();
+      if (c.includes('thunder') || c.includes('storm') || c.includes('squall')) return '&#9928;';
+      if (c.includes('rain') || c.includes('drizzle')) return '&#127783;';
+      if (c.includes('cloud')) return '&#9925;';
+      if (c.includes('fog') || c.includes('mist') || c.includes('haze') || c.includes('smoke')) return '&#127787;';
+      if (c.includes('snow')) return '&#10052;';
+      if (c.includes('clear') || c.includes('sun')) return '&#9728;';
+      return '&#9925;';
+    }
+
+    function renderWaypoints(carrier, origin, dest, mode) {
       const container = document.getElementById('journeyStopsList');
-      
-      let intermediateHub = "Gwalior Transit Hub";
-      if (origin.includes("Mumbai") || dest.includes("Bengaluru")) intermediateHub = "Pune Intermediate Hub";
-      if (origin.includes("Delhi") || dest.includes("Kolkata")) intermediateHub = "Kanpur Freight Hub";
-      if (origin.includes("Bhopal") || dest.includes("Delhi")) intermediateHub = "Gwalior Corridor Hub";
+      const statusEl = document.getElementById('dossierTelemetryStatus');
+      const timeline = carrier && carrier.timeline ? carrier.timeline : null;
+      const days = timeline && Array.isArray(timeline.days) ? timeline.days : [];
 
-      container.innerHTML = `
-        <div class="journey-stop-item">
-          <div class="journey-stop-city">
-            <span>${origin}</span>
-            <span class="stop-weather-pill">🌤️ 26°C Clear</span>
-          </div>
-          <div class="journey-stop-meta">
-            <span>Consignment Ingestion &amp; Barcode Staging</span>
-            <span>•</span>
-            <span style="color: #10B981;">Day 0 • Check-in Completed</span>
-          </div>
-        </div>
+      if (statusEl) {
+        const liveNode = days.find(d => d.forecastAvailable && d.source === 'OpenWeather API');
+        if (liveNode) {
+          statusEl.textContent = `OpenWeather API Live \u2022 Fetched ${liveNode.displayTimestamp || ''}`;
+          statusEl.style.color = '#059669';
+        } else {
+          statusEl.textContent = 'Live Weather Telemetry Unavailable';
+          statusEl.style.color = '#D97706';
+        }
+      }
 
-        <div class="journey-stop-item">
-          <div class="journey-stop-city">
-            <span>${intermediateHub}</span>
-            <span class="stop-weather-pill" style="color: #F59E0B; border-color: rgba(245, 158, 11, 0.3);">🌦️ 24°C Moderate Rain Alert</span>
-          </div>
-          <div class="journey-stop-meta">
-            <span>Regional Intermodal Sorting &amp; Corridor Cross-Docking</span>
-            <span>•</span>
-            <span style="color: #38BDF8;">Day 1 • In Transit (${mode})</span>
-          </div>
-        </div>
+      if (days.length > 0) {
+        container.innerHTML = days.map((dw, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === days.length - 1;
+          const hasLiveTemp = dw.forecastAvailable && dw.temperature !== null && dw.temperature !== undefined;
+          const emoji = hasLiveTemp ? getWeatherEmoji(dw.condition) : '&#128225;';
+          const humStr = (hasLiveTemp && dw.humidity !== null && dw.humidity !== undefined) ? ` \u2022 ${dw.humidity}% RH` : '';
+          const condStr = dw.condition || 'Unavailable';
+          const weatherDisplay = hasLiveTemp ? `${emoji} ${dw.temperature}\u00B0C ${condStr}${humStr}` : `${emoji} ${condStr}`;
 
-        <div class="journey-stop-item">
-          <div class="journey-stop-city">
-            <span>${dest} Terminal</span>
-            <span class="stop-weather-pill">☀️ 28°C Optimal Delivery</span>
+          const isAlert = !hasLiveTemp || condStr.toLowerCase().includes('rain') || condStr.toLowerCase().includes('storm') || (dw.temperature && dw.temperature > 35);
+          const pillStyle = isAlert ? 'style="color: #B45309; background: #FFFBEB; border-color: #FDE68A;"' : '';
+
+          const legDesc = isFirst
+            ? 'Consignment Ingestion &amp; Origin Dispatch'
+            : (isLast ? 'Destination Hub Arrival &amp; Last-Mile Delivery' : `Regional Intermodal Sorting &amp; Corridor Transit (${mode})`);
+
+          const stageLabel = isFirst
+            ? `<span style="color: #10B981; font-weight: 600;">Day ${dw.day}${dw.date ? ' (' + dw.date + ')' : ''} \u2022 Origin Dispatch</span>`
+            : (isLast
+              ? `<span style="color: #7C3AED; font-weight: 600;">Day ${dw.day}${dw.date ? ' (' + dw.date + ')' : ''} \u2022 Final Handover</span>`
+              : `<span style="color: #2563EB; font-weight: 600;">Day ${dw.day}${dw.date ? ' (' + dw.date + ')' : ''} \u2022 In Transit (${mode})</span>`);
+
+          const provLine = `<div style="font-size: 0.7rem; color: var(--color-slate-400); margin-top: 0.1rem;">Source: ${dw.source || 'OpenWeather API'}${dw.displayTimestamp ? ' \u2022 Fetched ' + dw.displayTimestamp : ''}</div>`;
+          const advisoryLine = dw.advisory ? `<div style="font-size: 0.74rem; color: var(--color-slate-500); margin-top: 0.15rem;">Advisory: ${dw.advisory}</div>` : '';
+
+          return `
+            <div class="journey-stop-item">
+              <div class="journey-stop-city">
+                <span>${dw.city || 'Transit Hub'}${dw.pincode ? ' (' + dw.pincode + ')' : ''}</span>
+                <span class="stop-weather-pill" ${pillStyle}>${weatherDisplay}</span>
+              </div>
+              <div class="journey-stop-meta">
+                <span>${legDesc}</span>
+                <span>\u2022</span>
+                ${stageLabel}
+              </div>
+              ${provLine}
+              ${advisoryLine}
+            </div>
+          `;
+        }).join('');
+
+        if (timeline.disclaimer) {
+          container.insertAdjacentHTML('beforeend', `<div style="font-size: 0.72rem; color: var(--color-slate-500); margin-top: 0.5rem; font-style: italic;">${timeline.disclaimer}</div>`);
+        }
+      } else {
+        container.innerHTML = `
+          <div class="journey-stop-item">
+            <div class="journey-stop-city">
+              <span>${origin}</span>
+              <span class="stop-weather-pill">&#128225; Telemetry Unavailable</span>
+            </div>
+            <div class="journey-stop-meta">
+              <span>Origin Dispatch Staging</span>
+            </div>
           </div>
-          <div class="journey-stop-meta">
-            <span>Destination Hub Arrival, Last-Mile Distribution</span>
-            <span>•</span>
-            <span style="color: #A855F7;">Scheduled Final Handover</span>
+          <div class="journey-stop-item">
+            <div class="journey-stop-city">
+              <span>${dest} Terminal</span>
+              <span class="stop-weather-pill">&#128225; Telemetry Unavailable</span>
+            </div>
+            <div class="journey-stop-meta">
+              <span>Scheduled Destination Handover (${mode})</span>
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
     }
 
     function confirmBooking() {
-      alert('🎉 Consignment confirmed! Booking dossier generated with visionIQ tracking token: VIQ-' + Math.floor(100000 + Math.random() * 900000));
+      alert('Consignment confirmed! Simulation dossier reference: VIQ-' + Math.floor(100000 + Math.random() * 900000));
     }
 
     function printManifest() {
       const refNum = 'VIQ-WB-2026-' + Math.floor(100000 + Math.random() * 900000);
       const nowStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST';
-      
+
       const waybillEl = document.getElementById('printWaybillNo');
       if (waybillEl) waybillEl.textContent = refNum;
 

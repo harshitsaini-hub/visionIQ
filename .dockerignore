@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+start.ps1
+target/
+output/
+docs/
+.git/
+.vscode/
+.idea/
+*.docx
+*.pdf
+__pycache__/
+*.pyc

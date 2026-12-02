@@ -30,6 +30,10 @@ class CarrierServiceTest {
     private CarrierRepository carrierRepository;
 
     private CarrierService carrierService;
+    private Carrier airCarrier;
+    private Carrier roadCarrier;
+    private Carrier postalRailCarrier;
+    private Carrier coldChainAirCarrier;
 
     @BeforeEach
     void setUp() {
@@ -38,24 +42,50 @@ class CarrierServiceTest {
         cityDataService.init();
         carrierService = new CarrierService(geminiService, weatherService, routeEstimationService, carrierRepository, cityDataService);
 
-        Carrier c1 = new Carrier();
-        c1.setId(1L);
-        c1.setName("BlueDart");
-        c1.setMode("Air");
-        c1.setEstimatedDays(2);
-        c1.setCostPerKg(120.0);
-        c1.setActiveStatus(true);
+        airCarrier = new Carrier();
+        airCarrier.setId(1L);
+        airCarrier.setName("BlueDart");
+        airCarrier.setMode("Air");
+        airCarrier.setEstimatedDays(2);
+        airCarrier.setCostPerKg(120.0);
+        airCarrier.setReliabilityScore(90.0);
+        airCarrier.setActiveStatus(true);
+        airCarrier.setColdChainCapable(true);
 
-        Carrier c2 = new Carrier();
-        c2.setId(2L);
-        c2.setName("Delhivery");
-        c2.setMode("Road");
-        c2.setEstimatedDays(4);
-        c2.setCostPerKg(45.0);
-        c2.setActiveStatus(true);
+        roadCarrier = new Carrier();
+        roadCarrier.setId(2L);
+        roadCarrier.setName("Delhivery");
+        roadCarrier.setMode("Road");
+        roadCarrier.setEstimatedDays(4);
+        roadCarrier.setCostPerKg(45.0);
+        roadCarrier.setReliabilityScore(80.0);
+        roadCarrier.setActiveStatus(true);
+        roadCarrier.setColdChainCapable(false);
 
-        when(carrierRepository.findByActiveStatusTrue()).thenReturn(List.of(c1, c2));
-        when(carrierRepository.findByCategoryInAndActiveStatusTrue(anyList())).thenReturn(List.of(c1, c2));
+        postalRailCarrier = new Carrier();
+        postalRailCarrier.setId(3L);
+        postalRailCarrier.setName("India Post");
+        postalRailCarrier.setMode("Rail");
+        postalRailCarrier.setEstimatedDays(7);
+        postalRailCarrier.setCostPerKg(20.0);
+        postalRailCarrier.setCategory("GENERAL");
+        postalRailCarrier.setReliabilityScore(65.0);
+        postalRailCarrier.setActiveStatus(true);
+        postalRailCarrier.setColdChainCapable(false);
+
+        coldChainAirCarrier = new Carrier();
+        coldChainAirCarrier.setId(4L);
+        coldChainAirCarrier.setName("Kuehne+Nagel India");
+        coldChainAirCarrier.setMode("Air");
+        coldChainAirCarrier.setEstimatedDays(3);
+        coldChainAirCarrier.setCostPerKg(150.0);
+        coldChainAirCarrier.setCategory("COLD_CHAIN");
+        coldChainAirCarrier.setReliabilityScore(92.0);
+        coldChainAirCarrier.setActiveStatus(true);
+        coldChainAirCarrier.setColdChainCapable(true);
+
+        when(carrierRepository.findByActiveStatusTrue()).thenReturn(List.of(airCarrier, roadCarrier));
+        when(carrierRepository.findByCategoryInAndActiveStatusTrue(anyList())).thenReturn(List.of(airCarrier, roadCarrier));
         when(weatherService.buildWeatherSummary(anyString(), anyString())).thenReturn("Clear weather");
         when(routeEstimationService.estimateRouteStops(anyString(), anyString(), anyString(), anyInt())).thenReturn(List.of());
         when(weatherService.batchFetchForecasts(anyList(), anyMap())).thenReturn(List.of());
@@ -63,7 +93,7 @@ class CarrierServiceTest {
     }
 
     @Test
-    @DisplayName("Should rank carriers and attach timelines")
+    @DisplayName("Should rank carriers and attach auditable simulated formulas")
     void testGetRankedCarriers() {
         List<RankedCarrier> ranked = carrierService.getRankedCarriers(
                 "110001", "400001", "Electronics", "FASTEST", true, false
@@ -73,7 +103,47 @@ class CarrierServiceTest {
         assertEquals(2, ranked.size());
         assertEquals("BlueDart", ranked.get(0).getName(), "BlueDart Air should rank first for FASTEST priority");
         assertNotNull(ranked.get(0).getTimeline());
+        assertTrue(ranked.get(0).isSimulatedMetrics());
+        assertTrue(ranked.get(0).getCorridorDistanceKm() > 1000);
+        assertNotNull(ranked.get(0).getEtaFormula());
+        assertNotNull(ranked.get(0).getTariffFormula());
+        assertNotNull(ranked.get(0).getScoreBreakdown());
         assertEquals("Route looks clear", carrierService.getLastRouteInsight());
     }
-}
 
+    @Test
+    @DisplayName("Should filter out non-refrigerated slow postal rail modes for FASTEST Food & Perishables")
+    void testFastPerishableFiltersIncompatibleModes() {
+        when(carrierRepository.findByCategoryInAndActiveStatusTrue(anyList()))
+                .thenReturn(List.of(coldChainAirCarrier, postalRailCarrier));
+
+        List<RankedCarrier> ranked = carrierService.getRankedCarriers(
+                "110001", "400001", "Food & Perishables", "FASTEST", false, true
+        );
+
+        assertEquals(1, ranked.size());
+        assertEquals("Kuehne+Nagel India", ranked.get(0).getName());
+        assertFalse(carrierService.getLastFilteredOutWarnings().isEmpty());
+        assertTrue(carrierService.getLastFilteredOutWarnings().get(0).contains("India Post"));
+    }
+
+    @Test
+    @DisplayName("Should attach explicit cold-chain spoilage warning for non-refrigerated carriers on BALANCED perishables")
+    void testBalancedPerishableFlagsSpoilageRisk() {
+        when(carrierRepository.findByCategoryInAndActiveStatusTrue(anyList()))
+                .thenReturn(List.of(coldChainAirCarrier, postalRailCarrier));
+
+        List<RankedCarrier> ranked = carrierService.getRankedCarriers(
+                "110001", "400001", "Food & Perishables", "BALANCED", false, true
+        );
+
+        RankedCarrier railResult = ranked.stream()
+                .filter(c -> c.getName().equals("India Post"))
+                .findFirst()
+                .orElseThrow();
+
+        assertFalse(railResult.isColdChainCompatible());
+        assertNotNull(railResult.getComplianceWarning());
+        assertTrue(railResult.getComplianceWarning().contains("SPOILAGE RISK"));
+    }
+}

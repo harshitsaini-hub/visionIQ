@@ -4,9 +4,20 @@ import com.visioniq.model.Carrier;
 import com.visioniq.model.DayWeather;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class ScoringEngine {
+
+    public record ScoreAuditResult(
+            double finalScore,
+            double costScore,
+            double speedScore,
+            double reliabilityScore,
+            double modeScore,
+            double riskPenalty,
+            String breakdown
+    ) {}
 
     public static double calculateScore(Carrier c,
                                         String cargoType,
@@ -58,13 +69,37 @@ public class ScoringEngine {
                                                     double avgCost,
                                                     double avgSpeed,
                                                     Map<String, Integer> cargoSuitability) {
+        return evaluateWithBreakdown(
+                c,
+                c.getCostPerKg(),
+                c.getEstimatedDays(),
+                priority,
+                fragile,
+                perishable,
+                timeline,
+                avgCost,
+                avgSpeed,
+                cargoSuitability
+        ).finalScore();
+    }
 
-        double costScore = normalizeRelative(c.getCostPerKg(), avgCost);
-        double speedScore = normalizeRelative(c.getEstimatedDays(), avgSpeed);
+    public static ScoreAuditResult evaluateWithBreakdown(Carrier c,
+                                                         double modeledCost,
+                                                         int modeledDays,
+                                                         String priority,
+                                                         boolean fragile,
+                                                         boolean perishable,
+                                                         List<DayWeather> timeline,
+                                                         double avgCost,
+                                                         double avgSpeed,
+                                                         Map<String, Integer> cargoSuitability) {
+
+        double costScore = normalizeRelative(modeledCost, avgCost);
+        double speedScore = normalizeRelative(modeledDays, avgSpeed);
         double modeScore = cargoSuitability != null ? cargoSuitability.getOrDefault(c.getMode(), 65) : 65;
         double reliabilityScore = c.getReliabilityScore();
 
-        double riskPenalty = calculateTimelineRiskPenalty(c, fragile, perishable, timeline);
+        double riskPenalty = calculateTimelineRiskPenalty(c, modeledDays, fragile, perishable, timeline);
 
         double costWeight = 0.3;
         double speedWeight = 0.3;
@@ -79,13 +114,26 @@ public class ScoringEngine {
             speedWeight = 0.1;
         }
 
-        double finalScore = (costScore * costWeight)
+        double rawScore = (costScore * costWeight)
                 + (speedScore * speedWeight)
                 + (reliabilityScore * reliabilityWeight)
                 + (modeScore * modeWeight)
                 - riskPenalty;
 
-        return Math.max(0, Math.round(finalScore * 100.0) / 100.0);
+        double finalScore = Math.max(0, Math.min(100, Math.round(rawScore * 100.0) / 100.0));
+
+        String breakdown = String.format(
+                Locale.US,
+                "Cost(%.0f%%): %.1f + Speed(%.0f%%): %.1f + Reliability(20%%): %.1f + Mode(20%%): %.1f - RiskPenalty(%.1f) = %.1f/100",
+                costWeight * 100, costScore,
+                speedWeight * 100, speedScore,
+                reliabilityScore,
+                modeScore,
+                riskPenalty,
+                finalScore
+        );
+
+        return new ScoreAuditResult(finalScore, costScore, speedScore, reliabilityScore, modeScore, riskPenalty, breakdown);
     }
 
     private static double normalizeRelative(double value, double average) {
@@ -144,6 +192,7 @@ public class ScoringEngine {
     }
 
     private static double calculateTimelineRiskPenalty(Carrier c,
+                                                       int effectiveDays,
                                                        boolean fragile,
                                                        boolean perishable,
                                                        List<DayWeather> timeline) {
@@ -153,8 +202,12 @@ public class ScoringEngine {
             penalty += 10;
         }
 
-        if (perishable && c.getEstimatedDays() > 3) {
+        if (perishable && effectiveDays > 3) {
             penalty += 15;
+        }
+
+        if (perishable && !c.isColdChainCapable()) {
+            penalty += "Rail".equalsIgnoreCase(c.getMode()) ? 25 : 15;
         }
 
         if (timeline != null) {
@@ -163,17 +216,14 @@ public class ScoringEngine {
                 String cond = dw.getCondition() != null ? dw.getCondition().toLowerCase() : "";
                 Double temp = dw.getTemperature();
 
-                // Road transport rain penalty
                 if ("Road".equalsIgnoreCase(c.getMode()) && (cond.contains("rain") || cond.contains("drizzle"))) {
-                    penalty += 4; // Max ~12-16 across multiple days
+                    penalty += 4;
                 }
 
-                // Air transport storm penalty
                 if ("Air".equalsIgnoreCase(c.getMode()) && (cond.contains("thunderstorm") || cond.contains("squall"))) {
                     penalty += 8;
                 }
 
-                // Heat sensitive perishable penalty
                 if (perishable && temp != null && temp > 35) {
                     penalty += 5;
                 }

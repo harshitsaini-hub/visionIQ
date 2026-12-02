@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,21 +16,22 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Dedicated weather service using OpenWeather 5-day/3-hour forecast API.
- * Uses CityDataService for offline geographic fallback, sequential date calculation,
- * and distinct PIN code assignment for 100% accurate Indian location matching.
- */
 @Service
 public class WeatherService {
 
     private static final String FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast";
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'IST'");
+    private static final ZoneId IST_ZONE = ZoneId.of("Asia/Kolkata");
 
-    @Value("${weather.api.key:}")
+    public static final String SOURCE_OPENWEATHER = "OpenWeather API";
+    public static final String SOURCE_HORIZON_EXCEEDED = "OpenWeather Range Exceeded (>5 days)";
+    public static final String SOURCE_UNAVAILABLE = "Telemetry Unavailable (API Offline)";
+
+    @Value("${visioniq.weather.api-key:}")
     private String weatherApiKey;
 
-    @Value("${WEATHER_COUNTRY_CODE:IN}")
+    @Value("${visioniq.weather.country-code:IN}")
     private String weatherCountryCode;
 
     private final RestTemplate restTemplate;
@@ -43,22 +46,15 @@ public class WeatherService {
         this.restTemplate = new RestTemplate(factory);
     }
 
-    /**
-     * Builds a weather summary string from origin and destination current weather.
-     * Used for scoring and route insight prompts.
-     */
     public String buildWeatherSummary(String originPincode, String destPincode) {
         String originWeather = getCurrentWeather(originPincode);
         String destWeather = getCurrentWeather(destPincode);
         return "Origin weather: " + originWeather + "; Destination weather: " + destWeather;
     }
 
-    /**
-     * Fetch current weather for a pincode or resolved city.
-     */
     private String getCurrentWeather(String locationCode) {
         if (weatherApiKey == null || weatherApiKey.isBlank() || locationCode == null || locationCode.isBlank()) {
-            return "Clear, 28°C";
+            return "Telemetry unavailable (API key unconfigured)";
         }
         try {
             String cc = resolveCountryCode();
@@ -70,15 +66,14 @@ public class WeatherService {
             if (resp != null && resp.containsKey("main") && resp.containsKey("weather")) {
                 return parseWeatherMap(resp);
             }
-        } catch (Exception e) {
-            // Fallback to city name via CityDataService
+        } catch (Exception ignored) {
         }
 
-        // City fallback
         CityDataService.City info = cityDataService.findByPincode(locationCode);
         String resolvedCity = info != null ? info.city() : "Delhi";
         try {
-            String url = "https://api.openweathermap.org/data/2.5/weather?q=" + resolvedCity + ",IN"
+            String cc = resolveCountryCode();
+            String url = "https://api.openweathermap.org/data/2.5/weather?q=" + resolvedCity + "," + cc
                     + "&appid=" + weatherApiKey + "&units=metric";
 
             @SuppressWarnings("unchecked")
@@ -90,29 +85,27 @@ public class WeatherService {
             System.out.println("[WARN] Weather fetch failed for " + locationCode + " / " + resolvedCity);
         }
 
-        return "Clear, 28°C";
+        return "Live weather telemetry unavailable";
     }
 
     @SuppressWarnings("unchecked")
     private String parseWeatherMap(Map<String, Object> resp) {
         Map<String, Object> main = (Map<String, Object>) resp.get("main");
         List<Map<String, Object>> weatherList = (List<Map<String, Object>>) resp.get("weather");
-        if (main == null || weatherList == null || weatherList.isEmpty()) return "Clear, 28°C";
+        if (main == null || weatherList == null || weatherList.isEmpty()) return "Live weather telemetry unavailable";
 
-        double temp = main.get("temp") instanceof Number ? ((Number) main.get("temp")).doubleValue() : 28.0;
+        double temp = main.get("temp") instanceof Number ? ((Number) main.get("temp")).doubleValue() : 0.0;
         double roundedTemp = Math.round(temp * 10.0) / 10.0;
-        return weatherList.get(0).get("description") + ", " + roundedTemp + "°C";
+        return weatherList.get(0).get("description") + ", " + roundedTemp + "°C (OpenWeather API)";
     }
 
-    /**
-     * Batch-fetch weather forecasts for a list of route stops.
-     * Calculates transit leg dates sequentially (+1 day per leg) and assigns distinct PIN codes.
-     */
     public List<DayWeather> batchFetchForecasts(List<RouteStop> stops, Map<String, DayWeather> deduped) {
         List<DayWeather> result = new ArrayList<>();
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(IST_ZONE);
+        OffsetDateTime nowIst = OffsetDateTime.now(IST_ZONE);
+        String nowIso = nowIst.toString();
+        String nowDisplay = nowIst.format(DISPLAY_FMT);
 
-        // Map to store fetched forecast data per location key (pincode or city)
         Map<String, List<Map<String, Object>>> forecastCache = new ConcurrentHashMap<>();
 
         for (RouteStop stop : stops) {
@@ -128,7 +121,6 @@ public class WeatherService {
 
             String cacheKey = distinctPincode + ":" + stopDay;
 
-            // Check dedup cache first
             if (deduped.containsKey(cacheKey)) {
                 DayWeather cached = deduped.get(cacheKey);
                 DayWeather dw = new DayWeather();
@@ -141,6 +133,9 @@ public class WeatherService {
                 dw.setHumidity(cached.getHumidity());
                 dw.setAdvisory(cached.getAdvisory());
                 dw.setForecastAvailable(cached.isForecastAvailable());
+                dw.setSource(cached.getSource() != null ? cached.getSource() : SOURCE_OPENWEATHER);
+                dw.setFetchedAt(cached.getFetchedAt() != null ? cached.getFetchedAt() : nowIso);
+                dw.setDisplayTimestamp(cached.getDisplayTimestamp() != null ? cached.getDisplayTimestamp() : nowDisplay);
                 result.add(dw);
                 continue;
             }
@@ -151,10 +146,12 @@ public class WeatherService {
             dw.setDate(targetDate.format(DATE_FMT));
             dw.setCity(displayCity);
             dw.setPincode(distinctPincode);
+            dw.setFetchedAt(nowIso);
+            dw.setDisplayTimestamp(nowDisplay);
 
-            // OpenWeather free tier limit: 5 days
             if (stopDay > 5) {
                 dw.setForecastAvailable(false);
+                dw.setSource(SOURCE_HORIZON_EXCEEDED);
                 dw.setCondition("Forecast unavailable");
                 dw.setAdvisory("Weather forecast is only available up to 5 days ahead.");
                 result.add(dw);
@@ -162,7 +159,6 @@ public class WeatherService {
                 continue;
             }
 
-            // Fetch forecast list trying pincode first, then city fallback
             String locationKey = distinctPincode;
             if (!forecastCache.containsKey(locationKey)) {
                 List<Map<String, Object>> forecast = fetchForecastByPincode(distinctPincode);
@@ -177,7 +173,6 @@ public class WeatherService {
             List<Map<String, Object>> forecastList = forecastCache.get(locationKey);
 
             if (forecastList == null || forecastList.isEmpty()) {
-                // If forecast still empty, try fallback city lookup
                 CityDataService.City fallbackInfo = cityDataService.findByPincode(distinctPincode);
                 String resolvedCity = fallbackInfo != null ? fallbackInfo.city() : displayCity;
                 forecastList = fetchForecastByCity(resolvedCity);
@@ -188,17 +183,17 @@ public class WeatherService {
             }
 
             if (forecastList == null || forecastList.isEmpty()) {
-                dw.setForecastAvailable(true);
-                dw.setCondition("Clear skies");
-                dw.setTemperature(29.0);
-                dw.setHumidity(55);
-                dw.setAdvisory("Typical clear seasonal weather — no special transit precautions needed.");
+                dw.setForecastAvailable(false);
+                dw.setSource(SOURCE_UNAVAILABLE);
+                dw.setCondition("Live feed unavailable");
+                dw.setTemperature(null);
+                dw.setHumidity(null);
+                dw.setAdvisory("OpenWeather API feed unavailable for this location; verify corridor conditions manually before dispatch.");
                 result.add(dw);
                 deduped.put(cacheKey, dw);
                 continue;
             }
 
-            // Find the forecast entry closest to noon (12:00) on the target date
             String targetStr = targetDate.format(DATE_FMT);
             Map<String, Object> bestMatch = null;
             for (Map<String, Object> entry : forecastList) {
@@ -215,16 +210,9 @@ public class WeatherService {
             }
 
             if (bestMatch != null) {
-                fillDayWeather(dw, bestMatch);
-            } else if (!forecastList.isEmpty()) {
-                // Fallback to first available forecast entry if exact target date text not matched
-                fillDayWeather(dw, forecastList.get(0));
+                fillDayWeather(dw, bestMatch, nowIso, nowDisplay);
             } else {
-                dw.setForecastAvailable(true);
-                dw.setCondition("Clear skies");
-                dw.setTemperature(28.5);
-                dw.setHumidity(60);
-                dw.setAdvisory("Clear weather conditions expected along transit corridor.");
+                fillDayWeather(dw, forecastList.get(0), nowIso, nowDisplay);
             }
 
             result.add(dw);
@@ -271,7 +259,8 @@ public class WeatherService {
         if (weatherApiKey == null || weatherApiKey.isBlank() || cityName == null || cityName.isBlank()) return null;
         try {
             String cleanCity = cityName.replaceAll("\\(.*?\\)", "").trim();
-            String url = FORECAST_URL + "?q=" + cleanCity + ",IN"
+            String cc = resolveCountryCode();
+            String url = FORECAST_URL + "?q=" + cleanCity + "," + cc
                     + "&appid=" + weatherApiKey + "&units=metric";
 
             Map<String, Object> resp = restTemplate.getForObject(url, Map.class);
@@ -283,33 +272,37 @@ public class WeatherService {
     }
 
     @SuppressWarnings("unchecked")
-    private void fillDayWeather(DayWeather dw, Map<String, Object> entry) {
+    private void fillDayWeather(DayWeather dw, Map<String, Object> entry, String fetchedAtIso, String displayTs) {
         try {
             Map<String, Object> main = (Map<String, Object>) entry.get("main");
             List<Map<String, Object>> weatherList = (List<Map<String, Object>>) entry.get("weather");
 
-            if (main != null) {
-                Object temp = main.get("temp");
-                if (temp instanceof Number) {
-                    double rawTemp = ((Number) temp).doubleValue();
-                    dw.setTemperature(Math.round(rawTemp * 10.0) / 10.0);
-                }
-                Object hum = main.get("humidity");
-                if (hum instanceof Number) dw.setHumidity(((Number) hum).intValue());
+            if (main == null || weatherList == null || weatherList.isEmpty()) {
+                dw.setForecastAvailable(false);
+                dw.setSource(SOURCE_UNAVAILABLE);
+                dw.setCondition("Telemetry parse incomplete");
+                return;
             }
 
-            if (weatherList != null && !weatherList.isEmpty()) {
-                dw.setCondition(String.valueOf(weatherList.get(0).get("description")));
+            Object temp = main.get("temp");
+            if (temp instanceof Number) {
+                double rawTemp = ((Number) temp).doubleValue();
+                dw.setTemperature(Math.round(rawTemp * 10.0) / 10.0);
             }
+            Object hum = main.get("humidity");
+            if (hum instanceof Number) dw.setHumidity(((Number) hum).intValue());
 
+            dw.setCondition(String.valueOf(weatherList.get(0).get("description")));
             dw.setForecastAvailable(true);
+            dw.setSource(SOURCE_OPENWEATHER);
+            dw.setFetchedAt(fetchedAtIso);
+            dw.setDisplayTimestamp(displayTs);
             dw.setAdvisory(generateAdvisory(dw));
         } catch (Exception e) {
-            dw.setForecastAvailable(true);
-            dw.setCondition("Clear skies");
-            dw.setTemperature(28.0);
-            dw.setHumidity(50);
-            dw.setAdvisory("Clear weather conditions expected.");
+            dw.setForecastAvailable(false);
+            dw.setSource(SOURCE_UNAVAILABLE);
+            dw.setCondition("Live feed unavailable");
+            dw.setAdvisory("OpenWeather payload could not be parsed cleanly.");
         }
     }
 
@@ -344,4 +337,3 @@ public class WeatherService {
         return advisories.isEmpty() ? "Clear conditions — no special precautions needed" : String.join(". ", advisories);
     }
 }
-

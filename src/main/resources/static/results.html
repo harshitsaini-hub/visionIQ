@@ -14,7 +14,6 @@
 <body>
   <div class="page-transition-overlay" id="page-transition"></div>
 
-  <!-- Top Navigation -->
   <header class="top-nav">
     <div class="nav-inner">
       <a href="index.html" class="brand-wrapper">
@@ -42,8 +41,7 @@
 
   <main class="main-content" style="padding-top: 6.5rem;">
     <div class="results-content">
-      
-      <!-- Route Header Strip -->
+
       <div class="hero-strip">
         <div class="route-pill">
           <span class="material-symbols-outlined">route</span>
@@ -53,11 +51,10 @@
           Multi-Modal <span class="accent-text">Carrier Recommendations</span>
         </h1>
         <p class="hero-subtext" style="margin-bottom: 1.5rem;">
-          Route corridors, weather conditions, and transport trade-offs evaluated for your consignment.
+          Haversine corridor metrics, weather risk telemetry, and formula-simulated trade-offs evaluated for your consignment.
         </p>
       </div>
 
-      <!-- Summary Bar -->
       <div class="summary-bar" id="summaryBar" style="display: none;">
         <div class="summary-item">
           <span class="summary-label">Origin Hub</span>
@@ -85,61 +82,77 @@
         </div>
       </div>
 
-      <!-- Gemini AI Route Insight Card -->
+      <div class="provenance-banner" id="provenanceBanner" style="display: none;">
+        <div class="provenance-badges-group">
+          <span class="prov-badge live" id="provWeatherBadge">OpenWeather Telemetry</span>
+          <span class="prov-badge simulated" id="provLocationBadge">Source/Dest: Hub Registry (cities.json)</span>
+          <span class="prov-badge simulated" id="provModelBadge">Tariffs, ETAs, Scores, Grades: Model-Simulated</span>
+          <span class="prov-badge simulated" id="provWaypointBadge">Waypoints: Verified Corridor</span>
+        </div>
+        <div id="provDistanceMeta" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-slate-600);"></div>
+      </div>
+
+      <div class="excluded-modes-banner" id="excludedModesBanner" style="display: none;">
+        <div class="excluded-modes-title">
+          <span class="material-symbols-outlined" style="font-size: 18px;">shield</span>
+          <span>Domain Realism Filter Applied (Incompatible Cold-Chain Modes Excluded)</span>
+        </div>
+        <ul class="excluded-modes-list" id="excludedModesList"></ul>
+      </div>
+
       <div class="ai-brief" id="aiBrief" style="display: none;">
         <div class="ai-brief-header">
-          <span class="material-symbols-outlined">analytics</span>
-          <span>Route Corridor Insight &amp; Environmental Advisory</span>
+          <div class="ai-brief-title-left">
+            <span class="material-symbols-outlined">analytics</span>
+            <span>Route Corridor Insight &amp; Environmental Advisory</span>
+          </div>
+          <span class="prov-badge simulated" id="insightSourceTag">Corridor Advisory</span>
         </div>
         <div class="ai-brief-text" id="aiBriefText"></div>
       </div>
 
-      <!-- Real-Time Corridor Weather Timeline -->
       <div class="corridor-timeline-card" id="corridorTimeline" style="display: none;">
         <div class="timeline-header">
           <div style="display: flex; align-items: center; gap: 0.5rem;">
             <span class="material-symbols-outlined" style="font-size: 18px; color: var(--color-primary);">cloud_sync</span>
             <span>Environmental Telemetry Along Transit Corridor:</span>
           </div>
-          <span style="font-size: 0.75rem; color: var(--color-slate-500);">OpenWeather Feed Active</span>
+          <span id="telemetryHeaderMeta" style="font-size: 0.75rem; color: var(--color-slate-500);">Telemetry Pending</span>
         </div>
         <div class="timeline-stops-row" id="timelineStopsRow"></div>
       </div>
 
-      <!-- Filter & Sorting Controls -->
       <div class="results-controls" id="resultsControls" style="display: none;">
         <div class="filter-chips-group">
           <button type="button" class="filter-chip active" onclick="filterByMode('ALL', this)">All Modes</button>
-          <button type="button" class="filter-chip" onclick="filterByMode('Air', this)">✈️ Air Express</button>
-          <button type="button" class="filter-chip" onclick="filterByMode('Rail', this)">🚆 Rail Freight</button>
-          <button type="button" class="filter-chip" onclick="filterByMode('Road', this)">🚛 Road Logistics</button>
+          <button type="button" class="filter-chip" onclick="filterByMode('Air', this)">Air Express</button>
+          <button type="button" class="filter-chip" onclick="filterByMode('Rail', this)">Rail Freight</button>
+          <button type="button" class="filter-chip" onclick="filterByMode('Road', this)">Road Logistics</button>
+          <button type="button" class="filter-chip" onclick="filterByMode('Multi', this)">Multimodal</button>
         </div>
         <div class="sort-select-wrapper">
           <label for="sortSelect">Sort Ranking:</label>
           <select id="sortSelect" class="sort-select" onchange="sortCarriers(this.value)">
-            <option value="RECOMMENDED">Top Recommended (AI Score)</option>
-            <option value="COST_LOW">Lowest Cost (₹/kg)</option>
-            <option value="TIME_FAST">Fastest Delivery (ETA)</option>
+            <option value="RECOMMENDED">Top Recommended (Model Score)</option>
+            <option value="COST_LOW">Lowest Simulated Tariff (&#8377;/kg)</option>
+            <option value="TIME_FAST">Fastest Simulated ETA</option>
             <option value="SAFETY">Highest Safety Grade</option>
           </select>
         </div>
       </div>
 
-      <!-- Loading State -->
       <div class="loading-state" id="loadingState">
         <div class="radar-spinner-container"></div>
         <div class="loading-title">visionIQ Engine Processing...</div>
         <div class="loading-text">
-          Computing Haversine spatial candidate matrix &amp; querying Gemini corridor reasoning.
+          Computing Haversine spatial matrix, simulated logistics formulas &amp; live OpenWeather telemetry.
         </div>
       </div>
 
-      <!-- Carriers Grid -->
       <div class="carriers-grid" id="carriersGrid"></div>
 
-      <!-- Fallback / Demo Notice (Subtle) -->
-      <div id="mockWarning" style="display: none; text-align: center; margin-top: 2rem; font-size: 0.8rem; color: var(--text-subtle);">
-        <span>ℹ️ Displaying benchmarked offline telemetry. Local decision heuristics active.</span>
+      <div id="mockWarning" style="display: none; text-align: center; margin-top: 2rem; font-size: 0.8rem; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; padding: 0.75rem; border-radius: var(--radius-sm);">
+        <span>Backend API offline or unreachable. Displaying offline formula fallback estimates with telemetry marked unavailable.</span>
       </div>
 
     </div>
@@ -148,7 +161,7 @@
   <footer class="site-footer">
     <div class="footer-inner" style="text-align: center;">
       <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-        © 2026 visionIQ — AI Multi-Modal Logistics Decision-Support Platform.
+        &copy; 2026 visionIQ — Multi-Modal Logistics Decision-Support Platform.
       </p>
       <div style="display: flex; justify-content: center; gap: 1.5rem; font-size: 0.8rem; color: var(--text-subtle);">
         <a href="privacy.html" class="footer-link">Privacy</a>
@@ -162,6 +175,8 @@
     let allLoadedCarriers = [];
     let currentFilterMode = 'ALL';
     let savedQueryData = {};
+    let routeResponseMeta = {};
+    let currentIsFallback = false;
 
     document.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => {
@@ -176,8 +191,33 @@
       return map[mode] || 'local_shipping';
     }
 
+    function getWeatherEmoji(cond) {
+      if (!cond) return '&#9925;';
+      const c = cond.toLowerCase();
+      if (c.includes('thunder') || c.includes('storm') || c.includes('squall')) return '&#9928;';
+      if (c.includes('rain') || c.includes('drizzle')) return '&#127783;';
+      if (c.includes('cloud')) return '&#9925;';
+      if (c.includes('fog') || c.includes('mist') || c.includes('haze') || c.includes('smoke')) return '&#127787;';
+      if (c.includes('snow')) return '&#10052;';
+      if (c.includes('clear') || c.includes('sun')) return '&#9728;';
+      return '&#9925;';
+    }
+
+    function formatTariff(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return '&#8377;0/kg';
+      const rounded = Math.round(num * 100) / 100;
+      const clean = Number.isInteger(rounded) ? rounded.toString() : rounded.toFixed(2);
+      return `&#8377;${clean}/kg`;
+    }
+
+    function formatDaysLabel(days) {
+      const n = Number(days) || 1;
+      return `${n} ${n === 1 ? 'day' : 'days'}`;
+    }
+
     async function loadCarriers() {
-      const raw = sessionStorage.getItem('visioniqResult') || sessionStorage.getItem('erlResult');
+      const raw = sessionStorage.getItem('visioniqResult');
 
       if (!raw) {
         window.location.href = 'shipment.html';
@@ -187,7 +227,6 @@
       try {
         savedQueryData = JSON.parse(raw);
       } catch (e) {
-        console.error('Invalid search session data:', e);
         window.location.href = 'shipment.html';
         return;
       }
@@ -196,25 +235,49 @@
       const originCity = savedQueryData.originCity || origin;
       const destination = (savedQueryData.destination || '').trim();
       const destCity = savedQueryData.destCity || destination;
-      const cargoType = (savedQueryData.cargoType || 'General Cargo').trim();
+      const cargoType = (savedQueryData.cargoType || 'Electronics').trim();
+      const displayCargo = (savedQueryData.displayCargo || (cargoType === 'Other' && savedQueryData.customCargoType ? savedQueryData.customCargoType : cargoType)).trim();
       const priority = (savedQueryData.priority || 'BALANCED').trim();
 
-      // Update UI Header
-      document.getElementById('routeLabel').textContent = `${originCity} (${origin}) → ${destCity} (${destination})`;
+      const validFormat = /^([1-9][0-9]{5}|[A-Za-z][A-Za-z\s'-]{1,59})$/;
+      if (!validFormat.test(origin) || !validFormat.test(destination)) {
+        redirectToShipmentWithError({
+          errorType: 'INVALID_FORMAT',
+          field: !validFormat.test(origin) ? 'origin' : 'destination',
+          message: 'Invalid location format detected. Enter a valid city name or 6-digit Indian PIN code.',
+          suggestions: []
+        });
+        return;
+      }
+
+      if (origin === destination) {
+        redirectToShipmentWithError({
+          errorType: 'SAME_ORIGIN_DESTINATION',
+          field: 'destination',
+          message: 'Origin and Destination resolve to the same hub. Please select two distinct hubs.',
+          suggestions: []
+        });
+        return;
+      }
+
+      document.getElementById('routeLabel').textContent = `${originCity} (${origin}) \u2192 ${destCity} (${destination})`;
       document.getElementById('sumOrigin').textContent = `${originCity} (${origin})`;
       document.getElementById('sumDest').textContent = `${destCity} (${destination})`;
-      document.getElementById('sumCargo').textContent = cargoType;
+      document.getElementById('sumCargo').textContent = displayCargo;
       document.getElementById('sumPriority').textContent = priority;
 
-      const apiUrl = resolveApiUrl();
+      const sortEl = document.getElementById('sortSelect');
+      if (priority === 'FASTEST') sortEl.value = 'TIME_FAST';
+      else if (priority === 'CHEAPEST') sortEl.value = 'COST_LOW';
+      else sortEl.value = 'RECOMMENDED';
 
       try {
-        const response = await fetch(apiUrl, {
+        const response = await fetch('/api/route/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            origin: origin,
-            destination: destination,
+            origin: savedQueryData.originRaw || origin,
+            destination: savedQueryData.destRaw || destination,
             cargoType: cargoType,
             customCargoType: savedQueryData.customCargoType || null,
             priority: priority,
@@ -223,76 +286,190 @@
           })
         });
 
+        if (response.status === 400 || response.status === 422) {
+          const errPayload = await response.json();
+          redirectToShipmentWithError({
+            errorType: errPayload.errorType || 'VALIDATION_ERROR',
+            field: errPayload.field || 'destination',
+            message: errPayload.message || 'Location validation failed.',
+            suggestions: errPayload.suggestions || []
+          });
+          return;
+        }
+
+        if (response.status === 503) {
+          const cfgErr = await response.json();
+          showConfigurationFailure(cfgErr.message || 'Dedicated VISIONIQ_GROQ_API_KEY (or VISIONIQ_AI_API_KEY) configuration missing.');
+          return;
+        }
+
         if (!response.ok) throw new Error('API returned status ' + response.status);
 
         const result = await response.json();
         const carriers = Array.isArray(result.carriers) ? result.carriers : [];
-
+        routeResponseMeta = {
+          corridorDistanceKm: result.corridorDistanceKm || 0,
+          originSource: result.originSource || 'Deterministic Registry (cities.json)',
+          destinationSource: result.destinationSource || 'Deterministic Registry (cities.json)',
+          weatherSource: result.weatherSource || 'OpenWeather API',
+          telemetryFetchedAt: result.telemetryFetchedAt || result.timestamp || '',
+          telemetryDisplayTime: result.telemetryDisplayTime || '',
+          waypointSource: result.waypointSource || 'Corridor Estimator',
+          pricingModelNote: result.pricingModelNote || 'Model-Simulated Estimates',
+          filteredOutWarnings: Array.isArray(result.filteredOutWarnings) ? result.filteredOutWarnings : []
+        };
+        sessionStorage.setItem('visioniqRouteMeta', JSON.stringify(routeResponseMeta));
         renderResults(carriers, result.routeInsight || '', false);
 
       } catch (err) {
-        console.warn('Backend API offline or unreachable, deploying local fallback heuristics:', err);
-        const fallbackCarriers = generateFallbackCarriers(originCity, destCity, cargoType, priority);
-        const fallbackInsight = `visionIQ corridor analysis for ${originCity} to ${destCity}: Road and rail corridor operating under normal parameters. For ${cargoType}, transport modes have been ranked to balance transit vibration and cost per kilogram.`;
+        const fallbackCarriers = await generateFallbackCarriers(origin, originCity, destination, destCity, displayCargo);
+        routeResponseMeta = {
+          corridorDistanceKm: 0,
+          weatherSource: 'Telemetry Unavailable (Offline Fallback)',
+          telemetryFetchedAt: new Date().toISOString(),
+          telemetryDisplayTime: 'Offline',
+          waypointSource: 'Client Corridor Estimate (cities.json)',
+          pricingModelNote: 'Offline Simulated Fallback Estimates — Live Server Unreachable',
+          filteredOutWarnings: []
+        };
+        sessionStorage.setItem('visioniqRouteMeta', JSON.stringify(routeResponseMeta));
+        const fallbackInsight = `Offline corridor estimate for ${originCity} (${origin}) to ${destCity} (${destination}): Backend unreachable; weather telemetry is unavailable and model fallback metrics are active.`;
         renderResults(fallbackCarriers, fallbackInsight, true);
       }
     }
 
-    function resolveApiUrl() {
-      const host = window.location.hostname;
-      if (host === 'localhost' || host === '127.0.0.1' || host === '') {
-        return '/api/route/analyze';
-      }
-      return '/api/route/analyze';
+    function redirectToShipmentWithError(errObj) {
+      sessionStorage.setItem('visioniqValidationRedirect', JSON.stringify({
+        originRaw: savedQueryData.originRaw || savedQueryData.origin || '',
+        destRaw: savedQueryData.destRaw || savedQueryData.destination || '',
+        priority: savedQueryData.priority || 'BALANCED',
+        rawCategory: savedQueryData.rawCategory || 'Electronics',
+        customCargo: savedQueryData.customCargoType || '',
+        fragile: Boolean(savedQueryData.fragile),
+        perishable: Boolean(savedQueryData.perishable),
+        errorType: errObj.errorType,
+        field: errObj.field,
+        message: errObj.message,
+        suggestions: errObj.suggestions || []
+      }));
+      window.location.href = 'shipment.html';
+    }
+
+    function showConfigurationFailure(msg) {
+      document.getElementById('loadingState').style.display = 'none';
+      const grid = document.getElementById('carriersGrid');
+      grid.innerHTML = `
+        <div style="grid-column: 1 / -1; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: var(--radius-lg); padding: 2rem; text-align: center;">
+          <span class="material-symbols-outlined" style="font-size: 42px; color: #DC2626; margin-bottom: 0.5rem;">key_off</span>
+          <div style="font-size: 1.15rem; font-weight: 800; margin-bottom: 0.45rem;">visionIQ Dedicated AI Configuration Error</div>
+          <div style="font-size: 0.9rem; max-width: 640px; margin: 0 auto 1rem;">${msg}</div>
+          <a href="shipment.html" class="nav-cta" style="display: inline-flex;">Return to Route Search</a>
+        </div>
+      `;
     }
 
     function renderResults(carriers, routeInsight, isFallback) {
+      currentIsFallback = isFallback;
       document.getElementById('loadingState').style.display = 'none';
       document.getElementById('summaryBar').style.display = 'flex';
+      document.getElementById('provenanceBanner').style.display = 'flex';
       document.getElementById('resultsControls').style.display = 'flex';
       document.getElementById('sumCount').textContent = `${carriers.length} Options`;
+
+      const weatherBadgeEl = document.getElementById('provWeatherBadge');
+      const isLiveWeather = !isFallback && routeResponseMeta.weatherSource === 'OpenWeather API';
+      if (weatherBadgeEl) {
+        weatherBadgeEl.className = isLiveWeather ? 'prov-badge live' : 'prov-badge offline';
+        weatherBadgeEl.textContent = isLiveWeather
+          ? `Live Weather: OpenWeather API \u2022 Fetched ${routeResponseMeta.telemetryDisplayTime}`
+          : `Weather: ${routeResponseMeta.weatherSource || 'Unavailable'}`;
+      }
+
+      const waypointBadgeEl = document.getElementById('provWaypointBadge');
+      if (waypointBadgeEl) {
+        waypointBadgeEl.textContent = `Waypoints: ${routeResponseMeta.waypointSource || 'Spatial Corridor Model'}`;
+      }
+
+      const distMetaEl = document.getElementById('provDistanceMeta');
+      if (distMetaEl && routeResponseMeta.corridorDistanceKm > 0) {
+        distMetaEl.textContent = `Haversine Corridor: ${routeResponseMeta.corridorDistanceKm} km`;
+      }
+
+      const excludedList = routeResponseMeta.filteredOutWarnings || [];
+      const excludedBanner = document.getElementById('excludedModesBanner');
+      const excludedUl = document.getElementById('excludedModesList');
+      if (excludedList.length > 0) {
+        excludedUl.innerHTML = excludedList.map(msg => `<li>${msg}</li>`).join('');
+        excludedBanner.style.display = 'block';
+      } else {
+        excludedBanner.style.display = 'none';
+      }
 
       if (routeInsight) {
         document.getElementById('aiBriefText').textContent = routeInsight;
         document.getElementById('aiBrief').style.display = 'block';
       }
 
-      // Render Corridor Timeline
-      renderCorridorTimeline(savedQueryData.originCity || 'Origin', savedQueryData.destCity || 'Destination');
-
       allLoadedCarriers = carriers;
       sortCarriers(document.getElementById('sortSelect').value);
-
-      if (isFallback) {
-        document.getElementById('mockWarning').style.display = 'block';
-      }
+      document.getElementById('mockWarning').style.display = isFallback ? 'block' : 'none';
     }
 
-    function renderCorridorTimeline(originCity, destCity) {
+    function renderCorridorTimeline(activeCarrier, originCity, destCity) {
       const stopsContainer = document.getElementById('timelineStopsRow');
-      // Create representative transit corridor hubs
-      let intermediateHub = "Gwalior Transit Hub";
-      if (originCity.includes("Mumbai") || destCity.includes("Bengaluru")) intermediateHub = "Pune Hub";
-      if (originCity.includes("Delhi") || destCity.includes("Kolkata")) intermediateHub = "Kanpur Rail Hub";
-      if (originCity.includes("Bhopal") || destCity.includes("Delhi")) intermediateHub = "Gwalior Corridor Hub";
+      const days = activeCarrier && activeCarrier.timeline && Array.isArray(activeCarrier.timeline.days)
+        ? activeCarrier.timeline.days
+        : [];
 
-      stopsContainer.innerHTML = `
-        <div class="timeline-stop-node">
-          <div class="stop-marker-dot"></div>
-          <span class="stop-city">${originCity}</span>
-          <span class="stop-weather-badge">🌤️ 26°C Clear</span>
-        </div>
-        <div class="timeline-stop-node">
-          <div class="stop-marker-dot" style="background: #3B82F6; box-shadow: 0 0 10px #3B82F6;"></div>
-          <span class="stop-city">${intermediateHub}</span>
-          <span class="stop-weather-badge">🌦️ 24°C Moderate</span>
-        </div>
-        <div class="timeline-stop-node">
-          <div class="stop-marker-dot" style="background: #8B5CF6; box-shadow: 0 0 10px #8B5CF6;"></div>
-          <span class="stop-city">${destCity}</span>
-          <span class="stop-weather-badge">☀️ 28°C Optimal</span>
-        </div>
-      `;
+      const headerMetaEl = document.getElementById('telemetryHeaderMeta');
+      if (headerMetaEl && days.length > 0) {
+        const liveNode = days.find(d => d.forecastAvailable && d.source === 'OpenWeather API');
+        if (liveNode) {
+          headerMetaEl.textContent = `OpenWeather API \u2022 Fetched ${liveNode.displayTimestamp || routeResponseMeta.telemetryDisplayTime}`;
+          headerMetaEl.style.color = '#065F46';
+        } else {
+          headerMetaEl.textContent = days[0].source || 'Telemetry Unavailable';
+          headerMetaEl.style.color = '#92400E';
+        }
+      }
+
+      if (days.length > 0) {
+        const dotColors = ['#10B981', '#2563EB', '#3B82F6', '#6366F1', '#8B5CF6'];
+        stopsContainer.innerHTML = days.map((dw, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === days.length - 1;
+          const dotColor = isFirst ? '#10B981' : (isLast ? '#8B5CF6' : dotColors[idx % dotColors.length]);
+          const hasLiveTemp = dw.forecastAvailable && dw.temperature !== null && dw.temperature !== undefined;
+          const emoji = hasLiveTemp ? getWeatherEmoji(dw.condition) : '&#128225;';
+          const condLabel = dw.condition || 'Unavailable';
+          const weatherText = hasLiveTemp ? `${emoji} ${dw.temperature}\u00B0C ${condLabel}` : `${emoji} ${condLabel}`;
+          const cityLabel = dw.pincode ? `${dw.city} (${dw.pincode})` : (dw.city || 'Transit Hub');
+          const sourceLabel = dw.forecastAvailable ? (dw.source || 'OpenWeather API') : (dw.source || 'Unavailable');
+
+          return `
+            <div class="timeline-stop-node">
+              <div class="stop-marker-dot" style="background: ${dotColor}; box-shadow: 0 0 0 2px ${dotColor};"></div>
+              <span class="stop-city">${cityLabel}</span>
+              <span style="font-size: 0.68rem; color: var(--color-slate-500); font-weight: 600;">Day ${dw.day}${dw.date ? ' \u2022 ' + dw.date : ''}</span>
+              <span class="stop-weather-badge">${weatherText}</span>
+              <span style="font-size: 0.62rem; color: var(--color-slate-400); margin-top: 0.15rem;">${sourceLabel}</span>
+            </div>
+          `;
+        }).join('');
+      } else {
+        stopsContainer.innerHTML = `
+          <div class="timeline-stop-node">
+            <div class="stop-marker-dot"></div>
+            <span class="stop-city">${originCity}</span>
+            <span class="stop-weather-badge">&#128225; Telemetry Unavailable</span>
+          </div>
+          <div class="timeline-stop-node">
+            <div class="stop-marker-dot" style="background: #8B5CF6; box-shadow: 0 0 0 2px #8B5CF6;"></div>
+            <span class="stop-city">${destCity}</span>
+            <span class="stop-weather-badge">&#128225; Telemetry Unavailable</span>
+          </div>
+        `;
+      }
 
       document.getElementById('corridorTimeline').style.display = 'block';
     }
@@ -306,15 +483,18 @@
 
     function sortCarriers(criterion) {
       if (criterion === 'COST_LOW') {
-        allLoadedCarriers.sort((a, b) => (a.costPerKg || 0) - (b.costPerKg || 0));
+        allLoadedCarriers.sort((a, b) => (a.costPerKg ?? 9999) - (b.costPerKg ?? 9999) || ((b.score ?? 0) - (a.score ?? 0)));
       } else if (criterion === 'TIME_FAST') {
-        allLoadedCarriers.sort((a, b) => (a.estimatedDays || 0) - (b.estimatedDays || 0));
+        allLoadedCarriers.sort((a, b) => (a.estimatedDays ?? 999) - (b.estimatedDays ?? 999) || ((b.score ?? 0) - (a.score ?? 0)));
       } else if (criterion === 'SAFETY') {
-        const gradeRank = { 'A+': 4, 'A': 3, 'B': 2, 'C': 1, 'D': 0 };
-        allLoadedCarriers.sort((a, b) => (gradeRank[b.safetyGrade] || 0) - (gradeRank[a.safetyGrade] || 0));
+        const gradeRank = { 'A+': 5, 'A': 4, 'B': 3, 'C': 2, 'D': 1, 'F': 0 };
+        allLoadedCarriers.sort((a, b) => {
+          const ga = a.grade || 'C';
+          const gb = b.grade || 'C';
+          return (gradeRank[gb] ?? 0) - (gradeRank[ga] ?? 0) || ((b.score ?? 0) - (a.score ?? 0));
+        });
       } else {
-        // RECOMMENDED
-        allLoadedCarriers.sort((a, b) => (a.riskScore || 0) - (b.riskScore || 0));
+        allLoadedCarriers.sort((a, b) => (b.score ?? (100 - (b.riskScore ?? 50))) - (a.score ?? (100 - (a.riskScore ?? 50))));
       }
       renderCarriersGrid();
     }
@@ -327,11 +507,14 @@
         ? allLoadedCarriers
         : allLoadedCarriers.filter(c => c.mode === currentFilterMode);
 
+      const topCarrierForTimeline = filtered[0] || allLoadedCarriers[0] || null;
+      renderCorridorTimeline(topCarrierForTimeline, savedQueryData.originCity || 'Origin', savedQueryData.destCity || 'Destination');
+
       if (filtered.length === 0) {
         grid.innerHTML = `
-          <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: rgba(15, 23, 42, 0.6); border: 1px dashed var(--border-glass); border-radius: var(--radius-lg);">
+          <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: #FFFFFF; border: 1px dashed var(--border-color); border-radius: var(--radius-lg);">
             <span class="material-symbols-outlined" style="font-size: 40px; color: var(--text-subtle); margin-bottom: 0.5rem;">search_off</span>
-            <div style="font-size: 1.1rem; font-weight: 700; color: #FFFFFF;">No carriers matching mode: ${currentFilterMode}</div>
+            <div style="font-size: 1.1rem; font-weight: 700; color: var(--color-slate-900);">No carriers matching mode: ${currentFilterMode}</div>
             <div style="color: var(--text-muted); font-size: 0.9rem;">Try selecting "All Modes" to view alternate freight solutions.</div>
           </div>
         `;
@@ -343,19 +526,35 @@
         const isRecommended = (idx === 0);
         card.className = isRecommended ? 'carrier-card flagship-carrier-card' : 'carrier-card';
 
-        const gradeClass = carrier.safetyGrade && carrier.safetyGrade.startsWith('A') 
-          ? 'grade-A' 
-          : (carrier.safetyGrade === 'B' ? 'grade-B' : 'grade-C');
+        const gradeVal = carrier.grade || 'B';
+        const gradeClass = gradeVal.startsWith('A') ? 'grade-A' : (gradeVal === 'B' ? 'grade-B' : (gradeVal === 'C' ? 'grade-C' : 'grade-D'));
+        const matchPct = Math.round(carrier.score ?? (100 - (carrier.riskScore ?? 15)));
+        const riskVal = carrier.riskScore ?? Math.max(0, 100 - matchPct);
+        const reasonText = carrier.aiInsight || carrier.explanation || 'Evaluated across distance formula, simulated tariff, and telemetry.';
 
-        const rankBadge = isRecommended 
-          ? '<span style="color: var(--color-primary); font-weight:700;">★ Recommended Match</span>'
-          : (idx === 1 ? '<span style="color: var(--color-slate-600); font-weight:600;">Rank #2 Runner-Up</span>' : '<span style="color: var(--color-slate-500); font-weight:600;">Rank #3 Economy Surface</span>');
+        const timelineDays = carrier.timeline && Array.isArray(carrier.timeline.days) ? carrier.timeline.days : [];
+        const corridorRouteStr = timelineDays.length > 0
+          ? timelineDays.map(d => d.city).filter(Boolean).join(' \u2192 ')
+          : '';
+        const hasLiveWeather = timelineDays.some(d => d.forecastAvailable && d.source === 'OpenWeather API');
+
+        const rankBadge = isRecommended
+          ? '<span style="color: var(--color-primary); font-weight:700;">Recommended Match</span>'
+          : `<span style="color: var(--color-slate-600); font-weight:600;">Rank #${idx + 1} Option</span>`;
+
+        const coldBadge = carrier.coldChainCapable
+          ? '<span class="prov-badge live">Cold-Chain Capable</span>'
+          : '<span class="prov-badge offline">Standard Ambient</span>';
+
+        const complianceBlock = carrier.complianceWarning
+          ? `<div class="card-compliance-alert"><span class="material-symbols-outlined" style="font-size: 16px; flex-shrink: 0;">warning</span><span>${carrier.complianceWarning}</span></div>`
+          : '';
 
         card.innerHTML = `
           ${isRecommended ? `
             <div class="flagship-ribbon">
-              <span><span class="material-symbols-outlined" style="vertical-align: text-bottom; margin-right: 4px;">stars</span>AI TOP RECOMMENDATION • OPTIMAL CORRIDOR</span>
-              <span>MATCH SCORE 98%</span>
+              <span><span class="material-symbols-outlined" style="vertical-align: text-bottom; margin-right: 4px;">stars</span>MODEL TOP PICK \u2022 OPTIMAL CORRIDOR</span>
+              <span>SCORE ${matchPct}/100</span>
             </div>
           ` : ''}
           <div class="carrier-card-header">
@@ -365,34 +564,49 @@
               </div>
               <div>
                 <div class="carrier-name">${carrier.name}</div>
-                <div class="carrier-mode-badge">${carrier.mode} Freight • ${rankBadge}</div>
+                <div class="carrier-mode-badge">${carrier.mode} Freight \u2022 ${rankBadge}</div>
               </div>
             </div>
-            <span class="carrier-grade-badge ${gradeClass}">Grade ${carrier.safetyGrade || 'A'}</span>
+            <span class="carrier-grade-badge ${gradeClass}">Grade ${gradeVal}</span>
           </div>
+
+          <div class="card-provenance-row">
+            <span class="prov-badge simulated">Model-Simulated Tariff &amp; ETA</span>
+            ${hasLiveWeather ? `<span class="prov-badge live">OpenWeather Live</span>` : `<span class="prov-badge offline">Weather Unavailable</span>`}
+            ${coldBadge}
+          </div>
+
+          ${complianceBlock}
 
           <div class="carrier-metrics-grid">
             <div class="carrier-metric-item">
-              <span class="metric-item-label">Estimated ETA</span>
-              <span class="metric-item-val">${carrier.estimatedDays} Day${carrier.estimatedDays > 1 ? 's' : ''}</span>
+              <span class="metric-item-label">Simulated ETA</span>
+              <span class="metric-item-val">${formatDaysLabel(carrier.estimatedDays)}</span>
             </div>
             <div class="carrier-metric-item">
-              <span class="metric-item-label">Tariff</span>
-              <span class="metric-item-val" style="color: var(--color-primary);">₹${carrier.costPerKg}/kg</span>
+              <span class="metric-item-label">Est. Tariff</span>
+              <span class="metric-item-val" style="color: var(--color-primary);">${formatTariff(carrier.costPerKg)}</span>
             </div>
             <div class="carrier-metric-item">
-              <span class="metric-item-label">Risk Metric</span>
-              <span class="metric-item-val" style="color: ${carrier.riskScore < 20 ? 'var(--color-success)' : 'var(--color-warning)'};">${carrier.riskScore ?? '15'} / 100</span>
+              <span class="metric-item-label">Risk Index</span>
+              <span class="metric-item-val" style="color: ${riskVal <= 25 ? 'var(--color-success)' : 'var(--color-warning)'};">${riskVal} / 100</span>
             </div>
           </div>
+
+          ${corridorRouteStr ? `
+            <div style="font-size: 0.74rem; color: var(--color-slate-600); background: var(--bg-surface-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-xs); padding: 0.35rem 0.6rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.35rem;">
+              <span class="material-symbols-outlined" style="font-size: 14px; color: var(--color-primary);">alt_route</span>
+              <span title="${corridorRouteStr}">${corridorRouteStr}</span>
+            </div>
+          ` : ''}
 
           <div class="carrier-ai-reason">
             <span class="material-symbols-outlined" style="color: var(--color-primary);">lightbulb</span>
-            <span>${carrier.aiReason || 'Optimized for consignment parameters and route weather stability.'}</span>
+            <span>${reasonText}</span>
           </div>
 
           <button class="btn-select-carrier" type="button" onclick="selectCarrier('${encodeURIComponent(JSON.stringify(carrier))}')">
-            <span>Select &amp; View Dossier</span>
+            <span>Select &amp; Audit Formula Dossier</span>
             <span class="material-symbols-outlined" style="font-size: 18px;">arrow_forward</span>
           </button>
         `;
@@ -403,7 +617,6 @@
 
     function selectCarrier(carrierJsonStr) {
       sessionStorage.setItem('visioniqSelectedCarrier', decodeURIComponent(carrierJsonStr));
-      sessionStorage.setItem('erlSelectedCarrier', decodeURIComponent(carrierJsonStr));
 
       const overlay = document.getElementById('page-transition');
       if (overlay) {
@@ -416,47 +629,72 @@
       }, 350);
     }
 
-    function generateFallbackCarriers(origin, dest, cargo, priority) {
+    async function generateFallbackCarriers(originPin, originCity, destPin, destCity, cargo) {
+      let midCity = originCity;
+      let midPin = originPin;
+
+      try {
+        const res = await fetch('cities.json');
+        if (res.ok) {
+          const cities = await res.json();
+          const o = cities.find(c => c.pincode === originPin || c.city.toLowerCase() === originCity.toLowerCase());
+          const d = cities.find(c => c.pincode === destPin || c.city.toLowerCase() === destCity.toLowerCase());
+          if (o && d && o.city !== d.city) {
+            const targetLat = (o.lat + d.lat) / 2;
+            const targetLng = (o.lng + d.lng) / 2;
+            let best = null;
+            let minD = Infinity;
+            for (const c of cities) {
+              if (c.city === o.city || c.city === d.city) continue;
+              const dist = Math.hypot(c.lat - targetLat, c.lng - targetLng);
+              if (dist < minD) { minD = dist; best = c; }
+            }
+            if (best) { midCity = best.city; midPin = best.pincode; }
+          }
+        }
+      } catch (_) {}
+
+      const buildOfflineTimeline = (daysCount) => {
+        const list = [{ day: 0, city: originCity, pincode: originPin, condition: 'Live feed unavailable', temperature: null, forecastAvailable: false, source: 'Offline (API Unreachable)', advisory: 'Verify local weather before dispatch.' }];
+        if (daysCount >= 2 && midCity !== originCity) {
+          list.push({ day: 1, city: midCity, pincode: midPin, condition: 'Live feed unavailable', temperature: null, forecastAvailable: false, source: 'Offline (API Unreachable)', advisory: 'Intermediate hub estimate.' });
+        }
+        list.push({ day: daysCount, city: destCity, pincode: destPin, condition: 'Live feed unavailable', temperature: null, forecastAvailable: false, source: 'Offline (API Unreachable)', advisory: 'Verify destination weather.' });
+        return { days: list, disclaimer: 'Offline corridor estimate — live server unreachable.' };
+      };
+
       return [
         {
-          name: "Bharat Air Express",
+          name: "Blue Dart Express",
           mode: "Air",
-          estimatedDays: 1,
-          costPerKg: 145,
-          riskScore: 8,
-          safetyGrade: "A+",
-          aiReason: `Ideal for high-value ${cargo}. Minimal shock exposure, express aerial corridor.`,
-          website: "https://example.com/air-express"
+          estimatedDays: 2,
+          costPerKg: 120,
+          score: 88,
+          riskScore: 12,
+          grade: "A",
+          coldChainCapable: true,
+          simulatedMetrics: true,
+          etaFormula: "Offline Mode Estimate: Air tier 2 days (Simulated)",
+          tariffFormula: "Offline Mode Estimate: Seeded base ₹120.00/kg (Simulated)",
+          aiInsight: `Offline fallback estimate for ${cargo}: Priority air transit from ${originCity} to ${destCity}.`,
+          aiReasons: ["Express Air Network", "Cold-Chain Capable", "Offline Benchmark Fallback"],
+          timeline: buildOfflineTimeline(2)
         },
         {
-          name: "Blue Dart Super Cargo",
+          name: "Delhivery Freight",
           mode: "Road",
           estimatedDays: 3,
-          costPerKg: 52,
-          riskScore: 18,
-          safetyGrade: "A",
-          aiReason: `Reliable express highway network across national corridor with GPS telematics.`,
-          website: "https://example.com/bluedart"
-        },
-        {
-          name: "CONCOR Indian Railways Freight",
-          mode: "Rail",
-          estimatedDays: 4,
-          costPerKg: 28,
-          riskScore: 14,
-          safetyGrade: "A",
-          aiReason: `Lowest cost-per-kg option with vibration dampening container racks.`,
-          website: "https://example.com/concor"
-        },
-        {
-          name: "Delhivery Surface Special",
-          mode: "Road",
-          estimatedDays: 4,
-          costPerKg: 39,
-          riskScore: 24,
-          safetyGrade: "B",
-          aiReason: `Balanced surface logistics with end-to-end hub tracking.`,
-          website: "https://example.com/delhivery"
+          costPerKg: 40,
+          score: 80,
+          riskScore: 20,
+          grade: "A",
+          coldChainCapable: false,
+          simulatedMetrics: true,
+          etaFormula: "Offline Mode Estimate: Road tier 3 days (Simulated)",
+          tariffFormula: "Offline Mode Estimate: Seeded base ₹40.00/kg (Simulated)",
+          aiInsight: `Offline surface estimate connecting ${originCity} via ${midCity} to ${destCity}.`,
+          aiReasons: ["Lower Surface Tariff", "Standard Ambient Road", "Offline Benchmark Fallback"],
+          timeline: buildOfflineTimeline(3)
         }
       ];
     }

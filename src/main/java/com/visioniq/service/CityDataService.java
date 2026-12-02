@@ -1,28 +1,45 @@
 package com.visioniq.service;
 
+import com.visioniq.exception.LocationValidationException;
 import com.visioniq.util.CategoryResolver;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * Service loading bundled cities.json dataset using modern Java record,
- * deterministic mode suitability rules, and spatial bounding box pathfinding.
- */
 @Service
 public class CityDataService {
 
     public record City(String city, String pincode, String state, double lat, double lng) {}
 
+    public record ValidatedRoutePair(City origin, City destination) {}
+
+    private static final Pattern PINCODE_PATTERN = Pattern.compile("^[1-9][0-9]{5}$");
+    private static final Pattern CITY_NAME_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z\\s'-]{1,59}$");
+    private static final Pattern CITY_WITH_PIN_PATTERN = Pattern.compile("^([A-Za-z][A-Za-z\\s'-]{1,59})\\s*\\(([1-9][0-9]{5})\\)$");
+
+    private static final Map<String, List<String>> BROAD_REGIONS = Map.of(
+            "ncr", List.of("Delhi (110001)", "Gurgaon (122001)", "Noida (201301)", "Ghaziabad (201001)", "Faridabad (121001)"),
+            "kashmir", List.of("Srinagar (190001)", "Jammu (180001)"),
+            "north india", List.of("Delhi (110001)", "Chandigarh (160017)", "Jaipur (302001)", "Lucknow (226001)"),
+            "south india", List.of("Bengaluru (560001)", "Chennai (600001)", "Hyderabad (500001)", "Kochi (682001)"),
+            "east india", List.of("Kolkata (700001)", "Patna (800001)", "Bhubaneswar (751001)", "Guwahati (781001)"),
+            "west india", List.of("Mumbai (400001)", "Ahmedabad (380001)", "Pune (411001)", "Surat (395001)"),
+            "central india", List.of("Bhopal (462001)", "Indore (452001)", "Nagpur (440001)", "Raipur (492001)")
+    );
+
     private Map<String, City> cityDb = new HashMap<>();
     private Map<String, City> pincodeDb = new HashMap<>();
+    private Map<String, List<City>> stateDb = new HashMap<>();
     private List<City> allCities = new ArrayList<>();
 
     @SuppressWarnings("null")
@@ -38,18 +55,143 @@ public class CityDataService {
             List<City> cities = mapper.readValue(is, new TypeReference<List<City>>() {});
             this.allCities = cities;
             this.cityDb = cities.stream()
-                    .collect(Collectors.toMap(c -> c.city().toLowerCase(), Function.identity(), (a, b) -> a));
+                    .collect(Collectors.toMap(c -> c.city().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
             this.pincodeDb = cities.stream()
                     .collect(Collectors.toMap(City::pincode, Function.identity(), (a, b) -> a));
-            System.out.println("✅ Loaded " + cities.size() + " cities into CityDataService");
+
+            Map<String, List<City>> states = new HashMap<>();
+            for (City c : cities) {
+                if (c.state() != null && !c.state().isBlank()) {
+                    states.computeIfAbsent(c.state().toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(c);
+                }
+            }
+            this.stateDb = states;
+            System.out.println("Loaded " + cities.size() + " cities into CityDataService");
         } catch (Exception e) {
-            System.err.println("❌ Failed to load cities.json: " + e.getMessage());
+            System.err.println("Failed to load cities.json: " + e.getMessage());
         }
+    }
+
+    public ValidatedRoutePair validateRouteEndpoints(String rawOrigin, String rawDestination) {
+        City originCity = resolveStrictLocation(rawOrigin, "origin");
+        City destCity = resolveStrictLocation(rawDestination, "destination");
+
+        if (originCity.pincode().equals(destCity.pincode()) || originCity.city().equalsIgnoreCase(destCity.city())) {
+            throw new LocationValidationException(
+                    HttpStatus.BAD_REQUEST,
+                    "SAME_ORIGIN_DESTINATION",
+                    "destination",
+                    "Origin (" + originCity.city() + " " + originCity.pincode() + ") and Destination ("
+                            + destCity.city() + " " + destCity.pincode() + ") resolve to the same logistics hub. Please choose two distinct locations.",
+                    List.of()
+            );
+        }
+
+        return new ValidatedRoutePair(originCity, destCity);
+    }
+
+    public City resolveStrictLocation(String rawInput, String fieldName) {
+        String fieldLabel = "origin".equalsIgnoreCase(fieldName) ? "Source" : "Destination";
+        if (rawInput == null || rawInput.trim().isEmpty()) {
+            throw new LocationValidationException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_FORMAT",
+                    fieldName,
+                    fieldLabel + " location cannot be blank.",
+                    List.of()
+            );
+        }
+
+        String trimmed = rawInput.trim();
+        Matcher cityPinMatcher = CITY_WITH_PIN_PATTERN.matcher(trimmed);
+        if (cityPinMatcher.matches()) {
+            String cityPart = cityPinMatcher.group(1).trim();
+            String pinPart = cityPinMatcher.group(2).trim();
+            City byPin = pincodeDb.get(pinPart);
+            if (byPin != null && byPin.city().equalsIgnoreCase(cityPart)) {
+                return byPin;
+            }
+            City byName = cityDb.get(cityPart.toLowerCase(Locale.ROOT));
+            if (byName != null && byName.pincode().equals(pinPart)) {
+                return byName;
+            }
+            throw new LocationValidationException(
+                    HttpStatus.BAD_REQUEST,
+                    "UNKNOWN_LOCATION_ERROR",
+                    fieldName,
+                    "Unrecognized " + fieldLabel + " entry '" + trimmed + "': city and PIN code do not match our supported Indian logistics directory.",
+                    List.of()
+            );
+        }
+
+        if (PINCODE_PATTERN.matcher(trimmed).matches()) {
+            City byPin = pincodeDb.get(trimmed);
+            if (byPin != null) {
+                return byPin;
+            }
+            throw new LocationValidationException(
+                    HttpStatus.BAD_REQUEST,
+                    "UNKNOWN_LOCATION_ERROR",
+                    fieldName,
+                    "PIN code '" + trimmed + "' is unrecognized or outside our supported 103-hub directory.",
+                    List.of()
+            );
+        }
+
+        if (!CITY_NAME_PATTERN.matcher(trimmed).matches()) {
+            throw new LocationValidationException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_FORMAT",
+                    fieldName,
+                    "Invalid " + fieldLabel + " format '" + trimmed + "': enter a valid city name (letters/spaces only) or a 6-digit Indian PIN code.",
+                    List.of()
+            );
+        }
+
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+
+        if (cityDb.containsKey(lower)) {
+            return cityDb.get(lower);
+        }
+
+        if (stateDb.containsKey(lower)) {
+            List<String> hubs = stateDb.get(lower).stream()
+                    .limit(4)
+                    .map(c -> c.city() + " (" + c.pincode() + ")")
+                    .toList();
+            String sampleStr = String.join(", ", hubs);
+            throw new LocationValidationException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "AMBIGUOUS_STATE_WARNING",
+                    fieldName,
+                    "Ambiguous " + fieldLabel + ": '" + trimmed + "' is a state or broad region. Please specify an exact city hub or PIN code (e.g., " + sampleStr + ").",
+                    hubs
+            );
+        }
+
+        if (BROAD_REGIONS.containsKey(lower)) {
+            List<String> hubs = BROAD_REGIONS.get(lower);
+            throw new LocationValidationException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "AMBIGUOUS_STATE_WARNING",
+                    fieldName,
+                    "Ambiguous " + fieldLabel + ": '" + trimmed + "' is a broad region. Please specify a city hub or PIN code (e.g., " + String.join(", ", hubs) + ").",
+                    hubs
+            );
+        }
+
+        throw new LocationValidationException(
+                HttpStatus.BAD_REQUEST,
+                "UNKNOWN_LOCATION_ERROR",
+                fieldName,
+                "Unrecognized " + fieldLabel + " location '" + trimmed + "': not found in our supported Indian hub/city/PIN directory.",
+                List.of()
+        );
     }
 
     public City findByCityName(String cityName) {
         if (cityName == null || cityName.isBlank()) return null;
-        String clean = cityName.replaceAll("\\(.*?\\)", "").trim().toLowerCase();
+        String clean = cityName.replaceAll("\\(.*?\\)", "").trim().toLowerCase(Locale.ROOT);
         if (cityDb.containsKey(clean)) return cityDb.get(clean);
         for (Map.Entry<String, City> entry : cityDb.entrySet()) {
             if (entry.getKey().contains(clean) || clean.contains(entry.getKey())) {
@@ -77,11 +219,14 @@ public class CityDataService {
         return c != null ? c.pincode() : "110001";
     }
 
-    /**
-     * Deterministic Rule-Based Cargo Mode Suitability Engine (0ms, 100% offline).
-     */
     public Map<String, Integer> getCargoModeSuitability(String cargoType) {
-        String category = CategoryResolver.resolve(cargoType);
+        return getCargoModeSuitability(cargoType, null);
+    }
+
+    public Map<String, Integer> getCargoModeSuitability(String cargoType, String resolvedCategory) {
+        String category = (resolvedCategory != null && !resolvedCategory.isBlank())
+                ? resolvedCategory
+                : CategoryResolver.resolve(cargoType);
         if (category == null) category = "GENERAL";
 
         return switch (category) {
@@ -104,21 +249,17 @@ public class CityDataService {
         double dlon = lon2 - lon1;
         double dlat = lat2 - lat1;
 
-        // Haversine formula
         double a = Math.pow(Math.sin(dlat / 2), 2)
                  + Math.cos(lat1) * Math.cos(lat2)
                  * Math.pow(Math.sin(dlon / 2), 2);
 
         double c = 2 * Math.asin(Math.sqrt(a));
-        double r = 6371; // Radius of Earth in KM
-        return c * r;
+        double earthRadiusKm = 6371.0;
+        return c * earthRadiusKm;
     }
 
-    /**
-     * Spatial Bounding Box Filter:
-     * Narrows down the dataset to 3-5 candidate hubs geographically located
-     * inside the rectangular corridor between origin and destination.
-     */
+    private record CorridorCandidate(City city, double proj, double deviationKm) {}
+
     public List<City> findCandidateHubs(String originPincode, String destPincode, int maxCandidates) {
         City origin = findByPincode(originPincode);
         City dest = findByPincode(destPincode);
@@ -126,36 +267,89 @@ public class CityDataService {
         if (origin == null) origin = findByPincode("110001");
         if (dest == null) dest = findByPincode("400001");
 
-        double minLat = Math.min(origin.lat(), dest.lat()) - 0.6;
-        double maxLat = Math.max(origin.lat(), dest.lat()) + 0.6;
-        double minLng = Math.min(origin.lng(), dest.lng()) - 0.6;
-        double maxLng = Math.max(origin.lng(), dest.lng()) + 0.6;
-
-        Set<String> exclude = Set.of(origin.city().toLowerCase(), dest.city().toLowerCase());
-
-        List<City> candidates = new ArrayList<>();
-        for (City c : allCities) {
-            if (exclude.contains(c.city().toLowerCase())) continue;
-            if (c.lat() >= minLat && c.lat() <= maxLat && c.lng() >= minLng && c.lng() <= maxLng) {
-                candidates.add(c);
-            }
+        double totalDistKm = calculateDistance(origin, dest);
+        if (totalDistKm < 40.0 || maxCandidates <= 0) {
+            return List.of();
         }
 
-        // Sort candidates by progression projection along the vector
+        double padDeg = Math.max(0.8, Math.min(2.0, totalDistKm / 900.0));
+        double minLat = Math.min(origin.lat(), dest.lat()) - padDeg;
+        double maxLat = Math.max(origin.lat(), dest.lat()) + padDeg;
+        double minLng = Math.min(origin.lng(), dest.lng()) - padDeg;
+        double maxLng = Math.max(origin.lng(), dest.lng()) + padDeg;
+
+        Set<String> exclude = Set.of(origin.city().toLowerCase(Locale.ROOT), dest.city().toLowerCase(Locale.ROOT));
+
         double startLat = origin.lat(), startLng = origin.lng();
         double deltaLat = dest.lat() - startLat, deltaLng = dest.lng() - startLng;
         double lineLenSq = deltaLat * deltaLat + deltaLng * deltaLng;
 
-        candidates.sort((c1, c2) -> {
-            double proj1 = lineLenSq == 0 ? 0 : ((c1.lat() - startLat) * deltaLat + (c1.lng() - startLng) * deltaLng) / lineLenSq;
-            double proj2 = lineLenSq == 0 ? 0 : ((c2.lat() - startLat) * deltaLat + (c2.lng() - startLng) * deltaLng) / lineLenSq;
-            return Double.compare(proj1, proj2);
-        });
+        double maxDevKm = Math.max(130.0, totalDistKm * 0.28);
+        List<CorridorCandidate> corridor = collectCorridorCandidates(
+                minLat, maxLat, minLng, maxLng, exclude, startLat, startLng, deltaLat, deltaLng, lineLenSq, maxDevKm);
 
-        if (candidates.size() > maxCandidates) {
-            return candidates.subList(0, maxCandidates);
+        if (corridor.size() < Math.min(2, maxCandidates)) {
+            corridor = collectCorridorCandidates(
+                    minLat - 0.8, maxLat + 0.8, minLng - 0.8, maxLng + 0.8, exclude,
+                    startLat, startLng, deltaLat, deltaLng, lineLenSq, Math.max(220.0, totalDistKm * 0.45));
         }
-        return candidates;
+
+        corridor.sort(Comparator.comparingDouble(CorridorCandidate::proj));
+
+        if (corridor.size() <= maxCandidates) {
+            return corridor.stream().map(CorridorCandidate::city).collect(Collectors.toList());
+        }
+
+        List<CorridorCandidate> selected = new ArrayList<>();
+        Set<String> usedCities = new HashSet<>();
+
+        for (int i = 0; i < maxCandidates; i++) {
+            double targetProj = 0.08 + ((double) i + 0.5) / (double) maxCandidates * 0.84;
+            CorridorCandidate best = null;
+            double bestCost = Double.MAX_VALUE;
+
+            for (CorridorCandidate cand : corridor) {
+                if (usedCities.contains(cand.city().city().toLowerCase(Locale.ROOT))) continue;
+                double projDiff = Math.abs(cand.proj() - targetProj);
+                double devFactor = cand.deviationKm() / Math.max(100.0, totalDistKm * 2.5);
+                double score = projDiff + devFactor;
+                if (score < bestCost) {
+                    bestCost = score;
+                    best = cand;
+                }
+            }
+
+            if (best != null) {
+                usedCities.add(best.city().city().toLowerCase(Locale.ROOT));
+                selected.add(best);
+            }
+        }
+
+        selected.sort(Comparator.comparingDouble(CorridorCandidate::proj));
+        return selected.stream().map(CorridorCandidate::city).collect(Collectors.toList());
+    }
+
+    private List<CorridorCandidate> collectCorridorCandidates(
+            double minLat, double maxLat, double minLng, double maxLng, Set<String> exclude,
+            double startLat, double startLng, double deltaLat, double deltaLng, double lineLenSq, double maxDevKm) {
+        List<CorridorCandidate> corridor = new ArrayList<>();
+        for (City c : allCities) {
+            if (exclude.contains(c.city().toLowerCase(Locale.ROOT))) continue;
+            if (c.lat() < minLat || c.lat() > maxLat || c.lng() < minLng || c.lng() > maxLng) continue;
+
+            double proj = lineLenSq == 0 ? 0.5
+                    : ((c.lat() - startLat) * deltaLat + (c.lng() - startLng) * deltaLng) / lineLenSq;
+            if (proj <= 0.05 || proj >= 0.95) continue;
+
+            double projLat = startLat + proj * deltaLat;
+            double projLng = startLng + proj * deltaLng;
+            double devKm = calculateDistance(c, new City("Proj", "000000", "IN", projLat, projLng));
+
+            if (devKm <= maxDevKm) {
+                corridor.add(new CorridorCandidate(c, proj, devKm));
+            }
+        }
+        return corridor;
     }
 
     public List<City> calculateVectorPath(String originPincode, String destPincode, int totalDays) {
@@ -168,45 +362,71 @@ public class CityDataService {
 
         path.add(originCity);
 
-        if (totalDays <= 1) {
+        double totalDistKm = calculateDistance(originCity, destCity);
+        if (totalDays <= 1 || originCity.city().equalsIgnoreCase(destCity.city())) {
             path.add(destCity);
             return path;
         }
 
         int intermediateSteps = totalDays - 1;
         Set<String> chosenCities = new HashSet<>();
-        chosenCities.add(originCity.city().toLowerCase());
-        chosenCities.add(destCity.city().toLowerCase());
+        chosenCities.add(originCity.city().toLowerCase(Locale.ROOT));
+        chosenCities.add(destCity.city().toLowerCase(Locale.ROOT));
 
         double startLat = originCity.lat();
         double startLng = originCity.lng();
         double endLat = destCity.lat();
         double endLng = destCity.lng();
+        double deltaLat = endLat - startLat;
+        double deltaLng = endLng - startLng;
+        double lineLenSq = deltaLat * deltaLat + deltaLng * deltaLng;
+        double maxCorridorDevKm = Math.max(140.0, totalDistKm * 0.30);
+        double prevProj = 0.02;
 
         for (int step = 1; step <= intermediateSteps; step++) {
             double fraction = (double) step / (double) totalDays;
-            double targetLat = startLat + fraction * (endLat - startLat);
-            double targetLng = startLng + fraction * (endLng - startLng);
+            double targetLat = startLat + fraction * deltaLat;
+            double targetLng = startLng + fraction * deltaLng;
 
             City targetPoint = new City("Target", "000000", "State", targetLat, targetLng);
-            City bestMatch = null;
-            double minDistance = Double.MAX_VALUE;
+            City bestCorridorMatch = null;
+            double bestCorridorDist = Double.MAX_VALUE;
+            double bestCorridorProj = prevProj;
+
+            City fallbackMatch = null;
+            double fallbackDist = Double.MAX_VALUE;
 
             for (City candidate : allCities) {
-                if (chosenCities.contains(candidate.city().toLowerCase())) continue;
+                if (chosenCities.contains(candidate.city().toLowerCase(Locale.ROOT))) continue;
 
-                double dist = calculateDistance(targetPoint, candidate);
-                if (dist < minDistance) {
-                    minDistance = dist;
-                    bestMatch = candidate;
+                double distToTarget = calculateDistance(targetPoint, candidate);
+                if (distToTarget < fallbackDist) {
+                    fallbackDist = distToTarget;
+                    fallbackMatch = candidate;
+                }
+
+                double proj = lineLenSq == 0 ? fraction
+                        : ((candidate.lat() - startLat) * deltaLat + (candidate.lng() - startLng) * deltaLng) / lineLenSq;
+                if (proj <= prevProj || proj >= 0.96) continue;
+
+                double projLat = startLat + proj * deltaLat;
+                double projLng = startLng + proj * deltaLng;
+                double corridorDev = calculateDistance(candidate, new City("Proj", "000000", "IN", projLat, projLng));
+
+                if (corridorDev <= maxCorridorDevKm && distToTarget < bestCorridorDist) {
+                    bestCorridorDist = distToTarget;
+                    bestCorridorMatch = candidate;
+                    bestCorridorProj = proj;
                 }
             }
 
-            if (bestMatch != null) {
-                chosenCities.add(bestMatch.city().toLowerCase());
-                path.add(bestMatch);
+            City chosen = bestCorridorMatch != null ? bestCorridorMatch : fallbackMatch;
+            if (chosen != null) {
+                chosenCities.add(chosen.city().toLowerCase(Locale.ROOT));
+                if (bestCorridorMatch != null) prevProj = bestCorridorProj;
+                path.add(chosen);
             } else {
-                path.add(originCity);
+                path.add(destCity);
             }
         }
 
@@ -214,4 +434,3 @@ public class CityDataService {
         return path;
     }
 }
-

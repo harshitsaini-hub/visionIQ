@@ -33,3 +33,8 @@ build/
 .vscode/
 
 start.ps1
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc

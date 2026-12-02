@@ -14,7 +14,6 @@
 <body>
   <div class="page-transition-overlay" id="page-transition"></div>
 
-  <!-- Navigation -->
   <header class="top-nav">
     <div class="nav-inner">
       <a href="index.html" class="brand-wrapper">
@@ -46,17 +45,16 @@
       <div class="hero-text">
         <div class="hero-pill-badge">
           <span class="material-symbols-outlined" style="font-size: 16px;">spatial_audio_off</span>
-          <span>Dual City &amp; Pincode Auto-Resolution (100+ Indian Hubs)</span>
+          <span>Dual City &amp; PIN Auto-Resolution (103 Indian Hubs)</span>
         </div>
         <h1 class="hero-heading">
           Configure Your <span class="hero-accent">Consignment Parameters</span>
         </h1>
         <p class="hero-subtext">
-          Select or search transit hubs across India. visionIQ executes spatial pre-filtering and Gemini reasoning in &lt;500ms.
+          Select or search validated transit hubs across India. visionIQ executes strict hub validation, spatial filtering, and deterministic corridor simulation.
         </p>
       </div>
 
-      <!-- Quick Route Preset Chips -->
       <div class="quick-presets-container">
         <div class="quick-presets-label">
           <span class="material-symbols-outlined" style="font-size: 16px; color: #06B6D4;">bolt</span>
@@ -65,25 +63,23 @@
         <div class="preset-chips">
           <button type="button" class="preset-chip flagship" onclick="applyPreset('Bhopal', '462001', 'Delhi', '110001', 'Other', 'Handmade Rajasthani Blue Pottery', true, false, 'BALANCED')">
             <span class="material-symbols-outlined" style="font-size: 16px;">stars</span>
-            Bhopal → Delhi (Fragile Pottery Demo)
+            Bhopal &rarr; Delhi (Fragile Pottery Demo)
           </button>
           <button type="button" class="preset-chip" onclick="applyPreset('Mumbai', '400001', 'Bengaluru', '560001', 'Electronics', '', true, false, 'FASTEST')">
-            Mumbai → Bengaluru (Electronics)
+            Mumbai &rarr; Bengaluru (Electronics)
           </button>
           <button type="button" class="preset-chip" onclick="applyPreset('Delhi', '110001', 'Kolkata', '700001', 'Commercial B2B & Bulk Freight', '', false, false, 'CHEAPEST')">
-            Delhi → Kolkata (Bulk Freight)
+            Delhi &rarr; Kolkata (Bulk Freight)
           </button>
           <button type="button" class="preset-chip" onclick="applyPreset('Ahmedabad', '380001', 'Jaipur', '302001', 'Cold Chain, Exim & Special Cargo', '', false, true, 'BALANCED')">
-            Ahmedabad → Jaipur (Cold Chain)
+            Ahmedabad &rarr; Jaipur (Cold Chain)
           </button>
         </div>
       </div>
 
-      <!-- Search Card -->
       <div class="search-card">
         <form class="search-form" id="routeForm" onsubmit="return false;">
 
-          <!-- Panel 01: Route Corridor -->
           <div class="form-panel">
             <div class="panel-header">
               <div class="panel-tag">
@@ -93,16 +89,14 @@
               <span class="panel-subtext">103 Mapped Hubs</span>
             </div>
 
-            <!-- Origin & Destination Row with Autocomplete & Interactive Swap -->
             <div class="route-inputs-wrapper">
-              <!-- Pickup Location -->
               <div class="form-group flex-1">
                 <label class="form-label" for="originInput">
                   <span class="material-symbols-outlined label-icon">trip_origin</span>
-                  Pickup Hub / Origin Pincode
+                  Pickup Hub / Origin PIN
                 </label>
                 <div class="input-container">
-                  <input class="form-input" id="originInput" placeholder="Type city or 6-digit pincode e.g. Bhopal or 462001" type="text" autocomplete="off" required>
+                  <input class="form-input" id="originInput" placeholder="Type city or 6-digit PIN e.g. Bhopal or 462001" type="text" autocomplete="off" required>
                   <span class="material-symbols-outlined input-prefix-icon">location_on</span>
                   <input type="hidden" id="originPincode" value="">
                   <input type="hidden" id="originCityName" value="">
@@ -110,19 +104,17 @@
                 <div class="autocomplete-dropdown" id="originDropdown"></div>
               </div>
 
-              <!-- Interactive Swap Button -->
               <button type="button" class="btn-swap-locations" onclick="swapLocations()" title="Swap Pickup and Delivery Hubs">
                 <span class="material-symbols-outlined">swap_horiz</span>
               </button>
 
-              <!-- Delivery Location -->
               <div class="form-group flex-1">
                 <label class="form-label" for="destInput">
                   <span class="material-symbols-outlined label-icon">pin_drop</span>
-                  Delivery Destination / Pincode
+                  Delivery Destination / PIN
                 </label>
                 <div class="input-container">
-                  <input class="form-input" id="destInput" placeholder="Type city or 6-digit pincode e.g. Delhi or 110001" type="text" autocomplete="off" required>
+                  <input class="form-input" id="destInput" placeholder="Type city or 6-digit PIN e.g. Delhi or 110001" type="text" autocomplete="off" required>
                   <span class="material-symbols-outlined input-prefix-icon">near_me</span>
                   <input type="hidden" id="destPincode" value="">
                   <input type="hidden" id="destCityName" value="">
@@ -130,9 +122,17 @@
                 <div class="autocomplete-dropdown" id="destDropdown"></div>
               </div>
             </div>
+
+            <div class="validation-banner" id="routeValidationBanner" role="alert">
+              <div class="validation-banner-title">
+                <span class="material-symbols-outlined" id="validationIcon" style="font-size: 18px;">error</span>
+                <span id="validationTitle">Validation Error</span>
+              </div>
+              <div id="validationMessage"></div>
+              <div class="validation-suggestions" id="validationSuggestions"></div>
+            </div>
           </div>
 
-          <!-- Panel 02: Optimization Priority -->
           <div class="form-panel">
             <div class="panel-header">
               <div class="panel-tag">
@@ -165,14 +165,13 @@
             <input type="hidden" id="selectedPriority" value="BALANCED">
           </div>
 
-          <!-- Panel 03: Cargo Classification -->
           <div class="form-panel">
             <div class="panel-header">
               <div class="panel-tag">
                 <span class="material-symbols-outlined">inventory_2</span>
                 <span>03. Consignment Profile</span>
               </div>
-              <span class="panel-subtext">Gemini Semantic AI</span>
+              <span class="panel-subtext">Cargo Classification</span>
             </div>
 
             <div class="cargo-categories-grid">
@@ -203,12 +202,11 @@
             </div>
             <input type="hidden" id="selectedCargoType" value="Electronics">
 
-            <!-- Custom Gemini Cargo Classifier Input -->
             <div class="custom-cargo-container" id="customCargoContainer" style="display: none;">
               <div class="custom-cargo-header">
                 <div class="ai-reasoning-badge">
                   <span class="material-symbols-outlined" style="font-size: 16px;">psychology</span>
-                  <span>Contextual Cargo Classifier (Gemini)</span>
+                  <span>Contextual Cargo Classifier</span>
                 </div>
                 <span style="font-size: 0.75rem; color: var(--color-slate-500);">Natural language input</span>
               </div>
@@ -219,19 +217,18 @@
               <div class="cargo-preset-pills">
                 <span style="font-size: 0.75rem; color: var(--color-slate-500); align-self: center;">Examples:</span>
                 <button type="button" class="cargo-preset-pill" onclick="setCustomCargo('Handmade Rajasthani Blue Pottery', true, false)">
-                  🏺 Handmade Rajasthani Blue Pottery
+                  Handmade Rajasthani Blue Pottery
                 </button>
                 <button type="button" class="cargo-preset-pill" onclick="setCustomCargo('Liquid Nitrogen Cryogenic Flasks', true, true)">
-                  ❄️ Liquid Nitrogen Cryogenic Flasks
+                  Liquid Nitrogen Cryogenic Flasks
                 </button>
                 <button type="button" class="cargo-preset-pill" onclick="setCustomCargo('Solar Inverters & Lithium Cells', true, false)">
-                  ⚡ Solar Inverters &amp; Lithium Cells
+                  Solar Inverters &amp; Lithium Cells
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Panel 04: Vulnerability & Special Handling Toggles -->
           <div class="form-panel">
             <div class="panel-header">
               <div class="panel-tag">
@@ -260,7 +257,6 @@
             </div>
           </div>
 
-          <!-- Submit Button -->
           <button class="btn-search" type="button" id="searchBtn" onclick="processSearch()">
             <span>Search Shipping Routes</span>
             <span class="material-symbols-outlined">arrow_forward</span>
@@ -285,27 +281,54 @@
     </div>
   </main>
 
-  <!-- Script for Autocomplete, Presets & Navigation -->
   <script>
     let citiesData = [];
+    let stateDirectory = {};
+    let citiesLoadPromise = null;
+    const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+    const CITY_NAME_REGEX = /^[A-Za-z][A-Za-z\s'-]{1,59}$/;
+    const CITY_WITH_PIN_REGEX = /^([A-Za-z][A-Za-z\s'-]{1,59})\s*\(([1-9][0-9]{5})\)$/;
 
-    // Load cities.json
+    const BROAD_REGIONS = {
+      'ncr': ['Delhi (110001)', 'Gurgaon (122001)', 'Noida (201301)', 'Ghaziabad (201001)', 'Faridabad (121001)'],
+      'kashmir': ['Srinagar (190001)', 'Jammu (180001)'],
+      'north india': ['Delhi (110001)', 'Chandigarh (160017)', 'Jaipur (302001)', 'Lucknow (226001)'],
+      'south india': ['Bengaluru (560001)', 'Chennai (600001)', 'Hyderabad (500001)', 'Kochi (682001)'],
+      'east india': ['Kolkata (700001)', 'Patna (800001)', 'Bhubaneswar (751001)', 'Guwahati (781001)'],
+      'west india': ['Mumbai (400001)', 'Ahmedabad (380001)', 'Pune (411001)', 'Surat (395001)'],
+      'central india': ['Bhopal (462001)', 'Indore (452001)', 'Nagpur (440001)', 'Raipur (492001)']
+    };
+
+    async function loadCitiesRegistry() {
+      try {
+        const res = await fetch('cities.json');
+        if (res.ok) {
+          citiesData = await res.json();
+          stateDirectory = {};
+          citiesData.forEach(c => {
+            if (c.state) {
+              const key = c.state.toLowerCase();
+              if (!stateDirectory[key]) stateDirectory[key] = [];
+              stateDirectory[key].push(c);
+            }
+          });
+        }
+      } catch (err) {
+      }
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
       setTimeout(() => {
         const overlay = document.getElementById('page-transition');
         if (overlay) overlay.classList.add('hidden');
       }, 50);
 
-      try {
-        const res = await fetch('cities.json');
-        if (res.ok) {
-          citiesData = await res.json();
-          setupAutocomplete('originInput', 'originPincode', 'originCityName', 'originDropdown');
-          setupAutocomplete('destInput', 'destPincode', 'destCityName', 'destDropdown');
-        }
-      } catch (err) {
-        console.warn('Cities dataset could not be pre-loaded dynamically:', err);
-      }
+      citiesLoadPromise = loadCitiesRegistry();
+      await citiesLoadPromise;
+
+      setupAutocomplete('originInput', 'originPincode', 'originCityName', 'originDropdown');
+      setupAutocomplete('destInput', 'destPincode', 'destCityName', 'destDropdown');
+      restoreValidationRedirectIfPresent();
     });
 
     function setupAutocomplete(inputId, pincodeId, cityNameId, dropdownId) {
@@ -315,14 +338,19 @@
       const dropdown = document.getElementById(dropdownId);
 
       input.addEventListener('input', () => {
+        hiddenPincode.value = '';
+        hiddenCity.value = '';
+        clearFieldValidationHighlight(inputId);
+        hideValidationBanner();
+
         const query = input.value.trim().toLowerCase();
-        if (query.length < 1) {
+        if (query.length < 1 || citiesData.length === 0) {
           dropdown.classList.remove('open');
           dropdown.innerHTML = '';
           return;
         }
 
-        const matches = citiesData.filter(c => 
+        const matches = citiesData.filter(c =>
           c.city.toLowerCase().startsWith(query) ||
           c.city.toLowerCase().includes(query) ||
           c.pincode.startsWith(query)
@@ -347,21 +375,21 @@
         dropdown.classList.add('open');
       });
 
-      // Handle direct manual entry of 6-digit pincode
       input.addEventListener('blur', () => {
         setTimeout(() => {
           dropdown.classList.remove('open');
           const val = input.value.trim();
-          if (/^[1-9][0-9]{5}$/.test(val)) {
-            hiddenPincode.value = val;
+          if (PINCODE_REGEX.test(val)) {
             const match = citiesData.find(c => c.pincode === val);
-            hiddenCity.value = match ? match.city : val;
-          } else if (val && !hiddenPincode.value) {
+            if (match) {
+              hiddenPincode.value = match.pincode;
+              hiddenCity.value = match.city;
+            }
+          } else if (CITY_NAME_REGEX.test(val)) {
             const match = citiesData.find(c => c.city.toLowerCase() === val.toLowerCase());
             if (match) {
               hiddenPincode.value = match.pincode;
               hiddenCity.value = match.city;
-              input.value = `${match.city} (${match.pincode})`;
             }
           }
         }, 200);
@@ -376,23 +404,21 @@
       const originCityName = document.getElementById('originCityName');
       const destCityName = document.getElementById('destCityName');
 
-      const tempVal = originInput.value;
-      originInput.value = destInput.value;
-      destInput.value = tempVal;
+      [originInput.value, destInput.value] = [destInput.value, originInput.value];
+      [originPincode.value, destPincode.value] = [destPincode.value, originPincode.value];
+      [originCityName.value, destCityName.value] = [destCityName.value, originCityName.value];
 
-      const tempPin = originPincode.value;
-      originPincode.value = destPincode.value;
-      destPincode.value = tempPin;
-
-      const tempCity = originCityName.value;
-      originCityName.value = destCityName.value;
-      destCityName.value = tempCity;
+      clearFieldValidationHighlight('originInput');
+      clearFieldValidationHighlight('destInput');
+      hideValidationBanner();
     }
 
     function selectCityItem(inputId, pincodeId, cityNameId, dropdownId, city, pincode, state) {
       document.getElementById(inputId).value = `${city} (${pincode})`;
       document.getElementById(pincodeId).value = pincode;
       document.getElementById(cityNameId).value = city;
+      clearFieldValidationHighlight(inputId);
+      hideValidationBanner();
       const dropdown = document.getElementById(dropdownId);
       dropdown.classList.remove('open');
       dropdown.innerHTML = '';
@@ -417,6 +443,10 @@
       } else {
         customBox.style.display = 'none';
       }
+
+      if (cargoVal === 'Food & Perishables' || cargoVal === 'Cold Chain, Exim & Special Cargo') {
+        document.getElementById('perishableToggle').checked = true;
+      }
     }
 
     function setCustomCargo(text, isFragile, isPerishable) {
@@ -434,6 +464,10 @@
       document.getElementById('destPincode').value = destPin;
       document.getElementById('destCityName').value = destCity;
 
+      clearFieldValidationHighlight('originInput');
+      clearFieldValidationHighlight('destInput');
+      hideValidationBanner();
+
       selectPriority(priority);
 
       const targetCargoBtn = document.querySelector(`.cargo-category-btn[data-cargo="${cargo}"]`);
@@ -448,45 +482,208 @@
       document.getElementById('perishableToggle').checked = isPerishable;
     }
 
-    function processSearch() {
-      let originPin = document.getElementById('originPincode').value.trim();
-      let originCity = document.getElementById('originCityName').value.trim();
-      let destPin = document.getElementById('destPincode').value.trim();
-      let destCity = document.getElementById('destCityName').value.trim();
+    function validateStrictEndpoint(rawText, fieldName) {
+      const label = fieldName === 'origin' ? 'Source' : 'Destination';
+      const trimmed = (rawText || '').trim();
 
-      // Fallback extraction from text inputs if user typed without clicking autocomplete
-      if (!originPin) {
-        const raw = document.getElementById('originInput').value.trim();
-        const pinMatch = raw.match(/^[1-9][0-9]{5}$/) || raw.match(/\(([1-9][0-9]{5})\)/);
-        if (pinMatch) {
-          originPin = pinMatch[1] || pinMatch[0];
-          originCity = raw.replace(/\([0-9]+\)/, '').trim();
-        } else {
-          const c = citiesData.find(item => item.city.toLowerCase() === raw.toLowerCase());
-          if (c) {
-            originPin = c.pincode;
-            originCity = c.city;
-          }
-        }
+      if (!trimmed) {
+        return {
+          valid: false,
+          errorType: 'INVALID_FORMAT',
+          field: fieldName,
+          message: `${label} location is required. Enter a supported Indian city name or 6-digit PIN code.`,
+          suggestions: []
+        };
       }
 
-      if (!destPin) {
-        const raw = document.getElementById('destInput').value.trim();
-        const pinMatch = raw.match(/^[1-9][0-9]{5}$/) || raw.match(/\(([1-9][0-9]{5})\)/);
-        if (pinMatch) {
-          destPin = pinMatch[1] || pinMatch[0];
-          destCity = raw.replace(/\([0-9]+\)/, '').trim();
-        } else {
-          const c = citiesData.find(item => item.city.toLowerCase() === raw.toLowerCase());
-          if (c) {
-            destPin = c.pincode;
-            destCity = c.city;
-          }
+      const cityPinMatch = trimmed.match(CITY_WITH_PIN_REGEX);
+      if (cityPinMatch) {
+        const cityPart = cityPinMatch[1].trim();
+        const pinPart = cityPinMatch[2].trim();
+        const found = citiesData.find(c => c.pincode === pinPart && c.city.toLowerCase() === cityPart.toLowerCase());
+        if (found) {
+          return { valid: true, city: found.city, pincode: found.pincode };
         }
+        return {
+          valid: false,
+          errorType: 'UNKNOWN_LOCATION_ERROR',
+          field: fieldName,
+          message: `Unrecognized ${label} entry '${trimmed}': does not match a valid city and PIN pair in our supported hub directory.`,
+          suggestions: []
+        };
       }
 
-      if (!originPin || !destPin) {
-        alert('Please specify valid origin and destination cities or 6-digit Indian pincodes.');
+      if (PINCODE_REGEX.test(trimmed)) {
+        const byPin = citiesData.find(c => c.pincode === trimmed);
+        if (byPin) {
+          return { valid: true, city: byPin.city, pincode: byPin.pincode };
+        }
+        return {
+          valid: false,
+          errorType: 'UNKNOWN_LOCATION_ERROR',
+          field: fieldName,
+          message: `PIN code '${trimmed}' for ${label} is unrecognized or outside our supported 103-hub Indian directory.`,
+          suggestions: []
+        };
+      }
+
+      if (!CITY_NAME_REGEX.test(trimmed)) {
+        return {
+          valid: false,
+          errorType: 'INVALID_FORMAT',
+          field: fieldName,
+          message: `Invalid ${label} format '${trimmed}': enter letters/spaces only for city names or a valid 6-digit Indian PIN code.`,
+          suggestions: []
+        };
+      }
+
+      const lower = trimmed.toLowerCase();
+      const exactCity = citiesData.find(c => c.city.toLowerCase() === lower);
+      if (exactCity) {
+        return { valid: true, city: exactCity.city, pincode: exactCity.pincode };
+      }
+
+      if (stateDirectory[lower] && stateDirectory[lower].length > 0) {
+        const hubs = stateDirectory[lower].slice(0, 4).map(c => `${c.city} (${c.pincode})`);
+        return {
+          valid: false,
+          errorType: 'AMBIGUOUS_STATE_WARNING',
+          field: fieldName,
+          message: `Ambiguous ${label}: '${trimmed}' is a broad state. Specify a city hub or PIN code in ${trimmed} (e.g., ${hubs.join(', ')}).`,
+          suggestions: hubs
+        };
+      }
+
+      if (BROAD_REGIONS[lower]) {
+        const hubs = BROAD_REGIONS[lower];
+        return {
+          valid: false,
+          errorType: 'AMBIGUOUS_STATE_WARNING',
+          field: fieldName,
+          message: `Ambiguous ${label}: '${trimmed}' is a broad region. Please select a specific city hub or PIN code.`,
+          suggestions: hubs
+        };
+      }
+
+      return {
+        valid: false,
+        errorType: 'UNKNOWN_LOCATION_ERROR',
+        field: fieldName,
+        message: `Unrecognized ${label} location '${trimmed}': not found in our supported Indian hub/city/PIN directory.`,
+        suggestions: []
+      };
+    }
+
+    function clearFieldValidationHighlight(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) el.classList.remove('input-error', 'input-warning');
+    }
+
+    function hideValidationBanner() {
+      const banner = document.getElementById('routeValidationBanner');
+      if (banner) {
+        banner.style.display = 'none';
+        banner.className = 'validation-banner';
+      }
+    }
+
+    function showValidationBanner(errorType, field, message, suggestions) {
+      clearFieldValidationHighlight('originInput');
+      clearFieldValidationHighlight('destInput');
+
+      const isWarning = errorType === 'AMBIGUOUS_STATE_WARNING';
+      const targetInputId = field === 'origin' ? 'originInput' : 'destInput';
+      const targetEl = document.getElementById(targetInputId);
+      if (targetEl) {
+        targetEl.classList.add(isWarning ? 'input-warning' : 'input-error');
+        targetEl.focus();
+      }
+
+      const banner = document.getElementById('routeValidationBanner');
+      const icon = document.getElementById('validationIcon');
+      const title = document.getElementById('validationTitle');
+      const msgEl = document.getElementById('validationMessage');
+      const suggEl = document.getElementById('validationSuggestions');
+
+      banner.className = isWarning ? 'validation-banner warning' : 'validation-banner error';
+      icon.textContent = isWarning ? 'warning' : 'error';
+      title.textContent = isWarning
+        ? 'Ambiguous Location Warning — Specific City / PIN Required'
+        : 'Location Validation Error — Routing Blocked';
+      msgEl.textContent = message;
+
+      if (Array.isArray(suggestions) && suggestions.length > 0) {
+        const pinInputId = field === 'origin' ? 'originPincode' : 'destPincode';
+        const cityInputId = field === 'origin' ? 'originCityName' : 'destCityName';
+        const dropId = field === 'origin' ? 'originDropdown' : 'destDropdown';
+        suggEl.innerHTML = suggestions.map(item => {
+          const match = item.match(/^(.+?)\s*\((\d{6})\)$/);
+          if (match) {
+            return `<button type="button" class="suggestion-chip" onclick="selectCityItem('${targetInputId}', '${pinInputId}', '${cityInputId}', '${dropId}', '${match[1]}', '${match[2]}', '')">${item}</button>`;
+          }
+          return '';
+        }).join('');
+      } else {
+        suggEl.innerHTML = '';
+      }
+
+      banner.style.display = 'block';
+    }
+
+    function restoreValidationRedirectIfPresent() {
+      const rawRedirect = sessionStorage.getItem('visioniqValidationRedirect');
+      if (!rawRedirect) return;
+      sessionStorage.removeItem('visioniqValidationRedirect');
+
+      try {
+        const data = JSON.parse(rawRedirect);
+        if (data.originRaw) document.getElementById('originInput').value = data.originRaw;
+        if (data.destRaw) document.getElementById('destInput').value = data.destRaw;
+        if (data.priority) selectPriority(data.priority);
+
+        if (data.rawCategory) {
+          const btn = document.querySelector(`.cargo-category-btn[data-cargo="${data.rawCategory}"]`);
+          if (btn) selectCargo(btn, data.rawCategory);
+        }
+        if (data.customCargo) {
+          document.getElementById('customCargoInput').value = data.customCargo;
+        }
+        document.getElementById('fragileToggle').checked = Boolean(data.fragile);
+        document.getElementById('perishableToggle').checked = Boolean(data.perishable);
+
+        showValidationBanner(data.errorType, data.field, data.message, data.suggestions || []);
+      } catch (e) {
+      }
+    }
+
+    async function processSearch() {
+      if (citiesData.length === 0) {
+        if (!citiesLoadPromise) citiesLoadPromise = loadCitiesRegistry();
+        await citiesLoadPromise;
+      }
+
+      const originRaw = document.getElementById('originInput').value.trim();
+      const destRaw = document.getElementById('destInput').value.trim();
+
+      const originCheck = validateStrictEndpoint(originRaw, 'origin');
+      if (!originCheck.valid) {
+        showValidationBanner(originCheck.errorType, originCheck.field, originCheck.message, originCheck.suggestions);
+        return;
+      }
+
+      const destCheck = validateStrictEndpoint(destRaw, 'destination');
+      if (!destCheck.valid) {
+        showValidationBanner(destCheck.errorType, destCheck.field, destCheck.message, destCheck.suggestions);
+        return;
+      }
+
+      if (originCheck.pincode === destCheck.pincode || originCheck.city.toLowerCase() === destCheck.city.toLowerCase()) {
+        showValidationBanner(
+          'SAME_ORIGIN_DESTINATION',
+          'destination',
+          `Origin (${originCheck.city} ${originCheck.pincode}) and Destination (${destCheck.city} ${destCheck.pincode}) resolve to the same hub. Please select distinct hubs.`,
+          []
+        );
         return;
       }
 
@@ -505,11 +702,14 @@
       const effectiveCargo = (cargo === 'Other') ? customCargo : cargo;
 
       const payload = {
-        origin: originPin,
-        originCity: originCity || originPin,
-        destination: destPin,
-        destCity: destCity || destPin,
-        cargoType: effectiveCargo,
+        origin: originCheck.pincode,
+        originCity: originCheck.city,
+        originRaw: originRaw,
+        destination: destCheck.pincode,
+        destCity: destCheck.city,
+        destRaw: destRaw,
+        cargoType: (cargo === 'Other') ? 'Other' : cargo,
+        displayCargo: effectiveCargo,
         rawCategory: cargo,
         customCargoType: (cargo === 'Other') ? customCargo : null,
         priority: priority,
@@ -518,11 +718,8 @@
         timestamp: new Date().toISOString()
       };
 
-      // Store in session storage for visionIQ (and backwards compatibility)
       sessionStorage.setItem('visioniqResult', JSON.stringify(payload));
-      sessionStorage.setItem('erlResult', JSON.stringify(payload));
 
-      // Visual Transition
       const overlay = document.getElementById('page-transition');
       if (overlay) {
         overlay.classList.remove('hidden');

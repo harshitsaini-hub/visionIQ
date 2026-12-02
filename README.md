@@ -2,204 +2,157 @@
 ### AI-Powered Multi-Modal Freight Intelligence & Logistics Decision-Support Platform
 **Final Year (4th Year) Major Project • B.Tech Computer Science & Engineering**
 
-[![Java](https://img.shields.io/badge/Java-21%20%2F%2024-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Java](https://img.shields.io/badge/Java-17%20%2F%2024-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4.4-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Google Gemini](https://img.shields.io/badge/Google_Gemini-2.5_Flash-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
-[![OpenWeather](https://img.shields.io/badge/OpenWeather-OneCall_Telemetry-EB6E4B?style=for-the-badge&logo=openweather&logoColor=white)](https://openweathermap.org/)
-[![Status](https://img.shields.io/badge/Build-Passing_(9/9_Tests)-brightgreen?style=for-the-badge)](https://github.com/harshitsaini-hub/visionIQ)
+[![GroqCloud](https://img.shields.io/badge/GroqCloud_LPU-Hybrid_AI-F55036?style=for-the-badge)](https://console.groq.com/)
+[![OpenWeather](https://img.shields.io/badge/OpenWeather-5--Day_Forecast-EB6E4B?style=for-the-badge)](https://openweathermap.org/forecast5)
+[![Status](https://img.shields.io/badge/Tests-26%2F26_Passing-brightgreen?style=for-the-badge)](https://github.com/harshitsaini-hub/visionIQ)
 
 ---
 
-## 📌 Executive Summary & Abstract
+## Executive Summary
 
-**visionIQ** is an intelligent, cloud-native logistics decision-support engine engineered to solve the complex multi-modal freight routing problem across India. When dispatching consignments (for example, sending fragile cargo from Bhopal to Delhi), shippers traditionally face the tedious, error-prone task of manually comparing dozens of logistics carriers, varying transport modes (Road, Rail, Air, Sea), dynamic freight tariffs, and fluctuating weather hazards.
+**visionIQ** is a multi-modal domestic freight decision-support platform built on **Spring Boot 3.4.4**, **Java 17+** (verified on **Oracle JDK 24** and **Temurin JRE 21**), embedded **H2 SQL**, **OpenWeatherMap v2.5 telemetry**, and **GroqCloud LPU inference** (`openai/gpt-oss-20b` primary with `qwen/qwen3.8-27b` / `openai/gpt-oss-120b` auto-retries, optional Gemini fallback, and a zero-latency deterministic vector failover).
 
-visionIQ automates this entire decision matrix. It processes shipment parameters, evaluates geographical and environmental variables, and generates ranked carrier recommendations optimized for **Cost**, **Speed**, and **Cargo Safety**.
+Rather than letting an unconstrained LLM guess Indian geography or invent carrier rates, visionIQ restricts deterministic engineering rules to Java mathematical services while bounding AI reasoning strictly to semantic cargo classification, corridor sequencing over pre-filtered hubs, and natural-language weather risk advisories.
 
 ---
 
-## 🏗️ System Architecture & Hybrid AI Philosophy
-
-In real-world mission-critical enterprise logistics, delegating end-to-end decisions solely to a Large Language Model (LLM) introduces non-deterministic latency, hallucination risks, and prohibitive API expenses. 
-
-To solve this, visionIQ employs a **Deterministic Algorithms + LLM Hybrid Architecture**:
+## System Architecture & Hybrid AI Pipeline
 
 ```
-                       [ User / Client Request ]
-                                   │
-                                   ▼
-                   [ Spring Boot 3.4 REST Engine ]
-                                   │
-                    ┌──────────────┴──────────────┐
-                    ▼                             ▼
-       [ Haversine Spatial Filter ]     [ Cargo Classifier ]
-      (100+ Hubs → 3-5 Candidates)     (Custom Item → Logistics Class)
-                    │                             │
-                    └──────────────┬──────────────┘
-                    ▼
-                   [ Google Gemini AI Reasoning ]
-                    (Corridor & Route Sequencer)
-                                   │
-                    ┌──────────────┴──────────────┐
-                    ▼                             ▼
-       [ OpenWeather Live Feeds ]      [ Multi-Modal Carriers DB ]
-       (Real-time Route Weather)       (Tariffs, Transit, Reliability)
-                    │                             │
-                    └──────────────┬──────────────┘
-                                   ▼
-                      [ Multi-Criteria Scoring Engine ]
-                    Score = (Speed × Reliability) / (Cost × Risk)
-                                   │
-                                   ▼
-              [ Ranked Recommendations + AI Explainability ]
-                  (Cheapest | Fastest | Balanced Priorities)
-                                   │
-                                   ▼
-             [ 1-Click Printable Consignment Manifest / PDF ]
-              (CMVR & Carriage by Road Act 2007 Compliant)
+                       [ Client Browser / REST Call ]
+                                     │
+                                     ▼
+                    [ Spring Boot 3.4 RouteController ]
+                                     │
+                 Strict Two-Tier Input Validation Gate
+            (Regex + 103 Hubs + State/Region Ambiguity 422 / 400)
+                                     │
+                      ┌──────────────┴──────────────┐
+                      ▼                             ▼
+       [ Haversine Spatial Funnel ]        [ 37-Rule CategoryResolver ]
+      (103 Hubs → ≤6 Corridor Nodes)      (Unmapped Text → GroqCloud AI)
+                      │                             │
+                      └──────────────┬──────────────┘
+                                     ▼
+                [ RouteEstimationService (ConcurrentHashMap) ]
+                 (GroqCloud LPU Sequencer ⇄ Haversine Vector Failover)
+                                     │
+                      ┌──────────────┴──────────────┐
+                      ▼                             ▼
+       [ OpenWeatherMap v2.5 API ]        [ H2 Carrier DB (23 Rows) ]
+       (5-Day Forecast + IST Sync)        (Road, Multi, Air, Rail + Cold Chain)
+                      │                             │
+                      └──────────────┬──────────────┘
+                                     ▼
+                     [ Multi-Criteria ScoringEngine ]
+       (Weighted Cost/Speed/Reliability/Suitability − RiskPenalty → Grade A–F)
+                                     │
+                                     ▼
+           [ Provenance-Tagged Results UI & A4 Print Waybill Manifest ]
+             (Carriage by Road Act 2007 & CGST Rule 138 e-Way Bill)
 ```
 
-### Deterministic vs Non-Deterministic Task Separation
+### Deterministic vs. Cognitive Separation
 
-| System Component | Technology | Role |
+| System Component | Technology | Responsibility |
 | :--- | :--- | :--- |
-| **API & Business Logic** | Java 21, Spring Boot 3.4 | Request orchestration, validation, transaction boundary |
-| **Spatial Filtering** | Java Haversine Algorithms | Mathematical distance calculation across 100+ Indian logistics hubs |
-| **Carrier Registry & Tariffs** | H2 In-Memory / JPA / SQL | Deterministic carrier rates, base transit SLAs, reliability metrics |
-| **Meteorological Feed** | OpenWeatherMap API | Live temperature, precipitation, and transit condition telemetry |
-| **Cognitive Reasoning** | Google Gemini (AI Studio) | Corridor sequencing, cargo classification, weather risk advisory, explainability |
-| **Documentation & Compliance** | HTML5 / CSS3 Print Engine | 1-Click Printable Waybill & Consignment Manifest under CMVR / Road Act 2007 |
+| **API & Validation Gate** | Java 17+, Spring Boot 3.4.4, Jakarta Validation | Strict regex + two-tier location validation (`400` / `422`), OpenAPI docs, `GlobalExceptionHandler` |
+| **Spatial Corridor Engine** | Java Haversine + Bounding-Box Projection | `103` Indian logistics hubs across `31` States/UTs narrowed to `<= 6` corridor candidates |
+| **Carrier Registry & Simulation** | H2 In-Memory SQL (`2.3.232`), JPA/Hibernate | `23` active seeded carriers (`Road: 14`, `Multi: 4`, `Air: 3`, `Rail: 2`; `7` cold-chain operators) + explicit tariff/ETA formulas |
+| **Meteorological Telemetry** | OpenWeatherMap REST v2.5 (`units=metric`) | Deduplicated per `(pincode, day)` up to 5 days ahead with explicit IST fetch timestamps & honest offline states |
+| **Cognitive Reasoning** | GroqCloud LPU (`openai/gpt-oss-20b` + fallbacks; optional Gemini failover) | Unmapped freeform cargo resolution, corridor stop sequencing, and weather risk trade-off insights |
+| **UI & Statutory Manifest** | HTML5 / CSS3 (`@media print`) / Vanilla ES6 | Provenance badges (`OpenWeather API` vs `Model-Simulated`), mode filters (`Air/Rail/Road/Multi`), A4 printable waybill |
 
 ---
 
-## 🤖 Core AI/ML Capabilities
+## Core Engineering Capabilities
 
-### 1. Smart Route Processing (Haversine + AI)
-Instead of overwhelming the LLM with an unconstrained search over 100+ Indian cities (which causes hallucinations and high token costs), visionIQ uses a two-phase funnel:
-- **Phase 1 (Mathematical Funnel):** Java-based spatial calculations compute great-circle distances using the **Haversine formula** to filter the 100+ logistics hub dataset down to **3–5 geographically viable candidates**.
-- **Phase 2 (Corridor Sequencing):** Gemini processes only the 3–5 candidate hubs and orders them into a realistic national transit corridor (e.g., NH-46 to NH-44 highway progression or dedicated freight corridors).
+### 1. Pre-Flight Location Validation Gate
+- Validates both `origin` and `destination` client-side (`shipment.html`) and server-side (`CityDataService.validateRouteEndpoints`) before triggering weather or AI APIs.
+- Rejects malformed syntax and unknown locations (`HTTP 400 BAD_REQUEST`, `14.6 ms` benchmark mean) and blocks state/region-only ambiguity (`Uttarakhand`, `NCR`, `North India`) with actionable hub suggestion chips (`HTTP 422 UNPROCESSABLE_ENTITY`).
 
-$$\text{100+ Cities} \xrightarrow{\text{Haversine Filter}} \text{3–5 Viable Candidates} \xrightarrow{\text{Gemini AI}} \text{Optimized Corridor Sequence}$$
+### 2. Bounded Spatial Funnel & Monotonic Failover
+- **Phase 1 (Mathematical Funnel):** `CityDataService.findCandidateHubs()` projects hubs inside a padded spatial bounding box and samples `<= 6` intermediate candidates aligned along the origin-destination chord (skipping `< 40 km`; `< 45 km` metro dispatch short-circuit in `RouteEstimationService`).
+- **Phase 2 (Corridor Sequencing + Failover):** `RouteEstimationService` prompts GroqCloud with only those pre-validated corridor hubs and caches outcomes by `(origin, dest, mode, estimatedDays)`. Any JSON parse or API outage transparently fails over to `calculateVectorPath()` (`Deterministic Vector Projection`).
 
-### 2. Contextual Cargo Classification
-When users provide freeform or non-standard cargo descriptions rather than standard dropdown categories (e.g., *"Handmade Rajasthani Blue Pottery"* or *"Liquid nitrogen cryogenic flasks"*), Gemini dynamically reasons about cargo characteristics and categorizes them into appropriate freight classes (`FRAGILE`, `COLD_CHAIN`, `HAZARDOUS`, `E_COMMERCE`, `HEAVY_INDUSTRIAL`).
+### 3. Cold-Chain Domain Realism & Provenance UI
+- Every metric exposes explicit provenance badges (`OpenWeather API` with IST fetch timestamp vs. `Model-Simulated Tariff & ETA`) and audit formulas in `details.html`.
+- Under `FASTEST` priority with perishable cargo, non-refrigerated carriers and `Rail` transits exceeding `3` days (`>72h`) are excluded with explicit filter banners; under `BALANCED`/`CHEAPEST`, unrefrigerated or `>4`-day rail options carry a `COLD-CHAIN SPOILAGE RISK` alert.
 
-### 3. Weather + Cargo Dynamic Risk Advisory
-visionIQ correlates live weather forecasts along the route corridor with the cargo's fragility and transport mode. 
-- *Scenario:* Fragile cargo + Monsoon downpour + Road transport
-- *AI Advisory:* The system flags hydraulic shock and road waterlogging hazards, recommending secondary moisture barrier packaging or suggesting a switch to rail freight.
+### 4. Multi-Criteria Scoring Engine
+`ScoringEngine.evaluateWithBreakdown()` scores each carrier on a bounded `0–100` scale (and derives `Risk Index = 100 - Score` plus letter grades `A+` through `F`):
 
-### 4. Explainable Carrier Ranking & Insights
-Carriers are ranked according to the shipper's priority:
-- **Cheapest:** Minimizes overall freight expenditure via rail and surface corridors.
-- **Fastest:** Prioritizes transit turnaround time via dedicated air corridors.
-- **Balanced:** Solves multi-objective optimization balancing speed, cost, and safety grades.
+$$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{speed}} + 0.20\,R + 0.20\,M - P_{\text{risk}}\big)\Big)$$
 
-Every recommendation includes human-readable AI justification explaining *why* a particular carrier was recommended for that specific route and cargo profile.
+- **Priority Weights $(w_c, w_s)$:** `BALANCED` = `(0.30, 0.30)`, `FASTEST` = `(0.10, 0.50)`, `CHEAPEST` = `(0.50, 0.10)`.
+- **Reliability & Mode Suitability:** `0.20` seeded reliability score + `0.20` cargo-mode suitability score from `CategoryResolver` (`37` deterministic entries) / AI fallback.
+- **Risk Penalty ($P_{\text{risk}}$):** Incorporates corridor precipitation/storm intensity, extreme heat (`>35°C`), fragility/road vibration penalties, and cold-chain deficit penalties.
 
----
-
-## 🚀 Performance Engineering: 120s → <500ms
-
-In early iterations, chaining unoptimized sequential AI calls caused route evaluations to take upwards of **2 minutes (~120 seconds)**.
-
-To meet production-grade latency standards for modern enterprise web applications, the architecture was re-engineered:
-1. **Parallelized Asynchronous Execution:** Decoupled independent tasks (weather fetching, spatial filtering, and AI calls) using Java concurrency primitives.
-2. **Intelligent In-Memory Route Caching:** Pre-computed and cached frequent corridors to prevent redundant external API round-trips.
-3. **Resilient Local Fallback Engine:** Implemented deterministic heuristics that guarantee immediate responses even if external cloud APIs encounter rate-limits or timeouts.
-4. **Focused Prompt Minimization:** Reduced token context to strictly necessary parameters, cutting Gemini inference time dramatically.
-
-> **Result:** System latency dropped from **~120 seconds down to <500 ms** for benchmarked route search flows.
+### 5. Printable Consignment Manifest
+- `details.html` formats a `@media print` high-contrast A4 consignment waybill and declaration referencing Section 9 of the **Carriage by Road Act 2007** and **CGST Rules 2017 — Rule 138 (e-Way Bill)** alongside carrier portal links and explicit formula breakdowns.
 
 ---
 
-## 📄 1-Click Printable Consignment Manifest / PDF Export
+## Tech Stack
 
-visionIQ bridges digital decision support with physical logistics compliance. On the final shipment dossier page (`details.html`), shippers can generate an official **Multi-Modal Consignment Waybill & Manifest** with a single click:
-- **Statutory Alignment:** Conforms to Section 9 of the **Carriage by Road Act 2007** and **Central Motor Vehicles Rules (CMVR) Rule 138 (e-Way Bill standards)**.
-- **Encrypted Document Identifier:** Generates tracking reference codes (e.g., `VIQ-WB-2026-XXXXXX`) with dispatch metadata and verification barcodes.
-- **Sign-off Endorsement Blocks:** Formatted signature and seal blocks for Consignor Dispatch, Carrier Operations Officer, and Inward Cargo Terminal Receiver.
-- **Print & PDF Optimized:** Clean `@media print` styling removes web navigation chrome, rendering a formal high-contrast A4 document.
-
----
-
-## 🎨 Enterprise SaaS Frontend Architecture
-
-The user interface follows a modern, sharp light enterprise design standard (inspired by Stripe and Linear):
-* **Centered Floating Top Navigation:** Persistent 64px sticky header with centered 1140px inner container, consistent brand identity, and fluid transitions across all pages.
-* **Hero Telemetry Cockpit:** Live pulsing beacon indicator, visual corridor route track (`Origin Hub` ➔ `Transit Corridor` ➔ `Destination Terminal`), and color-coded semantic stat metrics.
-* **4-Panel Guided Configuration Form:**
-  1. `01. Route Corridor & Hub Resolution`: Dual city and 6-digit Indian pincode resolver with interactive Origin $\leftrightarrow$ Destination swap button.
-  2. `02. Optimization Objective`: Segmented cards with distinct visual themes for **FASTEST** (Cobalt Blue), **BALANCED** (Emerald Green), and **CHEAPEST** (Warm Amber).
-  3. `03. Consignment Profile`: Fast-select goods classification tiles and contextual Gemini AI natural language input.
-  4. `04. Vulnerability & Special Handling`: High-contrast switches for shock dampening and cold chain reefer integrity.
-* **Flagship Recommendation Highlight:** The #1 recommended carrier features an elevated shadow and gold star AI Top Recommendation ribbon.
+- **Backend:** Java 17 bytecode (verified on Oracle JDK 24.0.2 & Eclipse Temurin 21), Spring Boot 3.4.4, Spring Data JPA, Hibernate 6.6, SpringDoc OpenAPI 2.5.0
+- **AI Inference:** GroqCloud OpenAI-compatible LPU API (`openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`), optional Google Gemini fallback (`gemini-3.5-flash-lite`)
+- **Weather Feed:** OpenWeatherMap REST API v2.5 (`weather` & 5-day `forecast`)
+- **Database:** H2 In-Memory Database (`jdbc:h2:mem:visioniqdb`)
+- **Frontend:** HTML5, CSS3 (Grid/Flexbox/`@media print`), Vanilla JavaScript
+- **Testing:** JUnit 5, Mockito, Spring MockMvc (`26/26` automated tests across `8` test classes)
 
 ---
 
-## 📊 Scoring & Decision Formula
-
-Each carrier is benchmarked using a multi-criteria scoring function:
-
-$$\text{EfficiencyScore} = \frac{\text{Speed} \times \text{Reliability}}{\text{Cost} \times \text{RiskScore}}$$
-
-- **Speed:** Inverse normalized transit duration (days).
-- **Reliability:** Carrier historical fulfillment score (0–100 scale).
-- **Cost:** Freight charge per kg normalized against industry benchmarks.
-- **RiskScore:** Weather risk penalty + cargo vulnerability modifier.
-
----
-
-## 💻 Tech Stack
-
-- **Backend:** Java 21, Spring Boot 3.4.4, Spring Data JPA, Hibernate, Maven
-- **AI Integration:** Google Gemini 1.5 / 2.5 Flash (Google AI Studio)
-- **External APIs:** OpenWeatherMap OneCall / Forecast API
-- **Database:** H2 In-Memory Database (Embedded SQL)
-- **Frontend:** Responsive HTML5, Modern CSS3 (Grid/Flexbox/Print Media Queries), Vanilla JavaScript (ES6+)
-- **Testing:** JUnit 5, Mockito, Spring Boot Test (9/9 unit tests passing)
-
----
-
-## ⚙️ Getting Started (Local Development)
+## Getting Started (Local Development)
 
 ### Prerequisites
-- **Java SE Development Kit (JDK) 17 or 21+**
-- **Git**
+- **JDK 17, 21, or 24**
+- Dedicated GroqCloud API key (and OpenWeatherMap v2.5 API key for live telemetry)
 
-### Installation Steps
+### Setup & Run
 
-1. **Clone or Navigate to the Repository:**
-   ```bash
-   git clone https://github.com/harshitsaini-hub/visionIQ.git
-   cd visionIQ
+1. **Configure `.env` (Excluded by `.gitignore` and `.dockerignore`):**
+   Copy `.env.example` to `.env` in the repository root and set your project-scoped keys (`visionIQ` fails fast when `VISIONIQ_GROQ_API_KEY` and `VISIONIQ_AI_API_KEY` are both unset, and ignores legacy ERL environment keys):
+   ```properties
+   VISIONIQ_GROQ_API_KEY=your_dedicated_visioniq_groqcloud_key
+   VISIONIQ_GROQ_MODEL=openai/gpt-oss-20b
+   VISIONIQ_AI_API_KEY=
+   VISIONIQ_AI_MODEL=gemini-3.5-flash-lite
+   VISIONIQ_WEATHER_API_KEY=your_dedicated_visioniq_openweather_api_key
+   VISIONIQ_WEATHER_COUNTRY_CODE=IN
+   VISIONIQ_FAIL_FAST=true
    ```
 
-2. **Configure API Keys (Optional - Fallbacks Available):**
-   Set your keys as environment variables or update `src/main/resources/application.properties`:
-   ```bash
-   $env:GEMINI_API_KEY="your-gemini-api-key"
-   $env:WEATHER_API_KEY="your-openweather-api-key"
-   ```
-
-3. **Build & Test the Project:**
-   ```bash
+2. **Run Automated Tests (`26/26` JUnit 5 / MockMvc):**
+   ```powershell
    .\mvnw.cmd clean test
    ```
 
-4. **Run the Application:**
-   ```bash
-   .\mvnw.cmd spring-boot:run
+3. **Start the Application:**
+   ```powershell
+   .\start.ps1
    ```
+   *(Or run `.\mvnw.cmd spring-boot:run` after exporting environment variables.)*
 
-5. **Access the Web Platform:**
-   - **Frontend UI:** Open [http://localhost:8080](http://localhost:8080) in your web browser.
-   - **H2 Database Console:** [http://localhost:8080/h2-console](http://localhost:8080/h2-console) (JDBC URL: `jdbc:h2:mem:visioniqdb`, User: `sa`, Password: *(empty)*)
+4. **Endpoints & Consoles:**
+   - **Web Platform:** [http://localhost:8080](http://localhost:8080)
+   - **Swagger / OpenAPI UI:** [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+   - **H2 Database Console:** [http://localhost:8080/h2-console](http://localhost:8080/h2-console) (`jdbc:h2:mem:visioniqdb`, User `sa`, empty password)
    - **Health Check:** [http://localhost:8080/ping](http://localhost:8080/ping)
+
+### Docker Build
+`.dockerignore` prevents `.env`, `docs/`, and `output/` from leaking into image layers:
+```bash
+docker build -t visioniq:latest .
+docker run -p 8080:8080 --env-file .env visioniq:latest
+```
 
 ---
 
-## 📡 API Reference
+## API Reference
 
 ### Analyze Route
 `POST /api/route/analyze`
@@ -207,8 +160,8 @@ $$\text{EfficiencyScore} = \frac{\text{Speed} \times \text{Reliability}}{\text{C
 **Request Body:**
 ```json
 {
-  "origin": "462001",
-  "destination": "110001",
+  "origin": "Bhopal",
+  "destination": "Delhi",
   "cargoType": "Other",
   "customCargoType": "Handmade Rajasthani Blue Pottery",
   "priority": "BALANCED",
@@ -217,33 +170,31 @@ $$\text{EfficiencyScore} = \frac{\text{Speed} \times \text{Reliability}}{\text{C
 }
 ```
 
-**Response Sample:**
+**Response Sample (Truncated):**
 ```json
 {
   "origin": "462001",
-  "destination": "110001",
   "originCity": "Bhopal",
-  "destCity": "Delhi",
+  "originSource": "Deterministic Registry (cities.json 103 Indian hubs)",
+  "destination": "110001",
+  "destinationCity": "Delhi",
+  "destinationSource": "Deterministic Registry (cities.json 103 Indian hubs)",
   "cargoType": "Handmade Rajasthani Blue Pottery",
-  "routeInsight": "Bhopal to Delhi corridor via NH-46 and NH-44. Road transit is subject to moderate rainfall near Gwalior; additional protective packaging advised for ceramic pottery.",
+  "corridorDistanceKm": 595.7,
+  "weatherSource": "OpenWeather API",
+  "waypointSource": "Groq AI Corridor Sequencer",
+  "pricingModelNote": "Tariffs, ETAs, reliability indexes, and grades are deterministic model estimates derived from Haversine corridor distance and seeded mode slabs — not live carrier quotes.",
+  "filteredOutWarnings": [],
   "carriers": [
     {
-      "name": "Bharat Air Express",
+      "name": "Blue Dart Express",
       "mode": "Air",
       "estimatedDays": 1,
-      "costPerKg": 145.0,
-      "riskScore": 8,
-      "safetyGrade": "A+",
-      "aiReason": "Optimal option for fragile, high-value artistic handicrafts requiring minimum vibration and transit shock exposure."
-    },
-    {
-      "name": "Indian Railways Container Freight",
-      "mode": "Rail",
-      "estimatedDays": 3,
-      "costPerKg": 38.0,
-      "riskScore": 14,
-      "safetyGrade": "A",
-      "aiReason": "Cost-effective, weather-resilient transport corridor with stable vibration levels."
+      "costPerKg": 158.55,
+      "score": 74.99,
+      "riskScore": 25,
+      "grade": "B",
+      "simulatedMetrics": true
     }
   ]
 }
@@ -251,19 +202,6 @@ $$\text{EfficiencyScore} = \frac{\text{Speed} \times \text{Reliability}}{\text{C
 
 ---
 
-## 🎓 Academic Viva & Presentation Highlights
+## License
 
-When demonstrating **visionIQ** during evaluations:
-1. **Demonstrate Freeform Cargo:** Enter custom items like *"Handmade Rajasthani Blue Pottery"* to show Gemini classification in action.
-2. **Highlight Weather Hazard Response:** Demonstrate how weather along intermediate transit hubs triggers real-time packaging advisories.
-3. **Discuss the Haversine Funnel:** Explain why feeding 100+ cities directly into an LLM is bad engineering, and how mathematical pre-filtering prevents hallucinations and slashes latency.
-4. **Showcase Sub-Second Response Times:** Emphasize the architecture transition from 120s down to <500ms.
-5. **Demonstrate 1-Click Manifest Print:** Click the print button on the dossier page to show evaluators a printable Indian Freight Manifest compliant with the Carriage by Road Act 2007.
-
----
-
-## ⚖️ License & Declarations
-
-This project is developed as a **Final Year (4th Year) Major Project** in partial fulfillment of the requirements for the degree of **Bachelor of Technology in Computer Science & Engineering**.
-
-Released under the **MIT License**.
+Developed as a Final Year (4th Year) B.Tech Major Project in Computer Science & Engineering. Released under the **MIT License**.
