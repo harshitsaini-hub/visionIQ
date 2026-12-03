@@ -9,23 +9,44 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedReader;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.zip.GZIPInputStream;
 
 @Service
 public class CityDataService {
 
-    public record City(String city, String pincode, String state, double lat, double lng) {}
+    public record City(
+            String city,
+            String pincode,
+            String state,
+            double lat,
+            double lng,
+            String district,
+            boolean majorHub,
+            boolean primaryPin
+    ) {
+        public City(String city, String pincode, String state, double lat, double lng) {
+            this(city, pincode, state, lat, lng, city, true, true);
+        }
+    }
+
+    private record RawHub(String city, String pincode, String state, double lat, double lng) {}
 
     public record ValidatedRoutePair(City origin, City destination) {}
 
+    public record PrefixSearchResult(List<City> matches, long totalMatches) {}
+
     private static final Pattern PINCODE_PATTERN = Pattern.compile("^[1-9][0-9]{5}$");
-    private static final Pattern CITY_NAME_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z\\s'-]{1,59}$");
-    private static final Pattern CITY_WITH_PIN_PATTERN = Pattern.compile("^([A-Za-z][A-Za-z\\s'-]{1,59})\\s*\\(([1-9][0-9]{5})\\)$");
+    private static final Pattern CITY_NAME_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z\\s.'&-]{1,80}$");
+    private static final Pattern CITY_WITH_PIN_PATTERN = Pattern.compile("^([A-Za-z][A-Za-z0-9\\s.,'&/-]{1,80})\\s*\\(([1-9][0-9]{5})\\)$");
 
     private static final Map<String, List<String>> BROAD_REGIONS = Map.of(
             "ncr", List.of("Delhi (110001)", "Gurgaon (122001)", "Noida (201301)", "Ghaziabad (201001)", "Faridabad (121001)"),
@@ -40,6 +61,7 @@ public class CityDataService {
     private Map<String, City> cityDb = new HashMap<>();
     private Map<String, City> pincodeDb = new HashMap<>();
     private Map<String, List<City>> stateDb = new HashMap<>();
+    private List<City> corridorHubs = new ArrayList<>();
     private List<City> allCities = new ArrayList<>();
 
     @SuppressWarnings("null")
@@ -47,36 +69,112 @@ public class CityDataService {
     public void init() {
         try {
             ObjectMapper mapper = new ObjectMapper();
-            InputStream is = getClass().getResourceAsStream("/cities.json");
-            if (is == null) {
-                ClassPathResource resource = new ClassPathResource("cities.json");
-                is = resource.getInputStream();
+            InputStream hubsStream = getClass().getResourceAsStream("/cities.json");
+            if (hubsStream == null) {
+                hubsStream = new ClassPathResource("cities.json").getInputStream();
             }
-            List<City> cities = mapper.readValue(is, new TypeReference<List<City>>() {});
-            this.allCities = cities;
-            this.cityDb = cities.stream()
+            List<RawHub> rawHubs = mapper.readValue(hubsStream, new TypeReference<List<RawHub>>() {});
+            this.corridorHubs = rawHubs.stream()
+                    .map(h -> new City(h.city(), h.pincode(), h.state(), h.lat(), h.lng(), h.city(), true, true))
+                    .toList();
+
+            List<City> loaded = loadAllIndiaDirectory();
+            if (loaded.isEmpty()) {
+                loaded = new ArrayList<>(this.corridorHubs);
+            }
+
+            this.allCities = Collections.unmodifiableList(loaded);
+            this.cityDb = loaded.stream()
                     .collect(Collectors.toMap(c -> c.city().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
-            this.pincodeDb = cities.stream()
+            this.pincodeDb = loaded.stream()
                     .collect(Collectors.toMap(City::pincode, Function.identity(), (a, b) -> a));
 
             Map<String, List<City>> states = new HashMap<>();
-            for (City c : cities) {
+            for (City c : loaded) {
                 if (c.state() != null && !c.state().isBlank()) {
                     states.computeIfAbsent(c.state().toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(c);
                 }
             }
             this.stateDb = states;
-            System.out.println("Loaded " + cities.size() + " cities into CityDataService");
+            System.out.println("Loaded " + loaded.size() + " Indian locations (" + this.corridorHubs.size() + " major hubs) into CityDataService");
         } catch (Exception e) {
-            System.err.println("Failed to load cities.json: " + e.getMessage());
+            System.err.println("Failed to load Indian location registries: " + e.getMessage());
         }
+    }
+
+    private List<City> loadAllIndiaDirectory() {
+        List<City> rows = new ArrayList<>();
+        try (InputStream raw = getClass().getResourceAsStream("/locations.tsv.gz")) {
+            InputStream stream = raw != null ? raw : new ClassPathResource("locations.tsv.gz").getInputStream();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(stream), StandardCharsets.UTF_8))) {
+                String line = br.readLine(); // skip header
+                while ((line = br.readLine()) != null) {
+                    if (line.isBlank()) continue;
+                    String[] cols = line.split("\t", -1);
+                    if (cols.length < 8) continue;
+                    String pin = cols[0].trim();
+                    String city = cols[1].trim();
+                    String district = cols[2].trim();
+                    String state = cols[3].trim();
+                    double lat = Double.parseDouble(cols[4]);
+                    double lng = Double.parseDouble(cols[5]);
+                    boolean majorHub = "1".equals(cols[6].trim());
+                    boolean primaryPin = "1".equals(cols[7].trim());
+                    rows.add(new City(city, pin, state, lat, lng, district, majorHub, primaryPin));
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("[WARN] Fallback to cities.json hubs only: " + e.getMessage());
+        }
+        return rows;
+    }
+
+    public List<City> getAllLocations() {
+        return allCities;
+    }
+
+    public int getCorridorHubsCount() {
+        return corridorHubs.size();
+    }
+
+    public int getStatesCount() {
+        return stateDb.size();
+    }
+
+    public PrefixSearchResult searchPrefix(String rawQuery, int limit) {
+        if (rawQuery == null || rawQuery.isBlank() || limit <= 0) {
+            return new PrefixSearchResult(List.of(), 0);
+        }
+        String cleaned = rawQuery.trim();
+        boolean digitQuery = cleaned.chars().allMatch(Character::isDigit);
+        String prefix = cleaned.toLowerCase(Locale.ROOT);
+
+        List<City> matches = new ArrayList<>(Math.min(limit, 50));
+        long count = 0;
+        for (City c : allCities) {
+            boolean hit = digitQuery
+                    ? c.pincode().startsWith(prefix)
+                    : c.city().toLowerCase(Locale.ROOT).startsWith(prefix);
+            if (hit) {
+                count++;
+                if (matches.size() < limit) {
+                    matches.add(c);
+                }
+            }
+        }
+        return new PrefixSearchResult(matches, count);
     }
 
     public ValidatedRoutePair validateRouteEndpoints(String rawOrigin, String rawDestination) {
         City originCity = resolveStrictLocation(rawOrigin, "origin");
         City destCity = resolveStrictLocation(rawDestination, "destination");
 
-        if (originCity.pincode().equals(destCity.pincode()) || originCity.city().equalsIgnoreCase(destCity.city())) {
+        boolean samePin = originCity.pincode().equals(destCity.pincode());
+        boolean samePlace = originCity.city().equalsIgnoreCase(destCity.city())
+                && originCity.district().equalsIgnoreCase(destCity.district())
+                && originCity.state().equalsIgnoreCase(destCity.state());
+
+        if (samePin || samePlace) {
             throw new LocationValidationException(
                     HttpStatus.BAD_REQUEST,
                     "SAME_ORIGIN_DESTINATION",
@@ -133,7 +231,7 @@ public class CityDataService {
                     HttpStatus.BAD_REQUEST,
                     "UNKNOWN_LOCATION_ERROR",
                     fieldName,
-                    "PIN code '" + trimmed + "' is unrecognized or outside our supported 103-hub directory.",
+                    "PIN code '" + trimmed + "' is unrecognized or outside our supported Indian PIN directory.",
                     List.of()
             );
         }
@@ -193,6 +291,12 @@ public class CityDataService {
         if (cityName == null || cityName.isBlank()) return null;
         String clean = cityName.replaceAll("\\(.*?\\)", "").trim().toLowerCase(Locale.ROOT);
         if (cityDb.containsKey(clean)) return cityDb.get(clean);
+        for (City hub : corridorHubs) {
+            String hubKey = hub.city().toLowerCase(Locale.ROOT);
+            if (hubKey.contains(clean) || clean.contains(hubKey)) {
+                return hub;
+            }
+        }
         for (Map.Entry<String, City> entry : cityDb.entrySet()) {
             if (entry.getKey().contains(clean) || clean.contains(entry.getKey())) {
                 return entry.getValue();
@@ -207,7 +311,7 @@ public class CityDataService {
         if (pincodeDb.containsKey(clean)) return pincodeDb.get(clean);
         if (clean.length() >= 2) {
             String prefix = clean.substring(0, 2);
-            for (City c : allCities) {
+            for (City c : corridorHubs) {
                 if (c.pincode().startsWith(prefix)) return c;
             }
         }
@@ -333,7 +437,7 @@ public class CityDataService {
             double minLat, double maxLat, double minLng, double maxLng, Set<String> exclude,
             double startLat, double startLng, double deltaLat, double deltaLng, double lineLenSq, double maxDevKm) {
         List<CorridorCandidate> corridor = new ArrayList<>();
-        for (City c : allCities) {
+        for (City c : corridorHubs) {
             if (exclude.contains(c.city().toLowerCase(Locale.ROOT))) continue;
             if (c.lat() < minLat || c.lat() > maxLat || c.lng() < minLng || c.lng() > maxLng) continue;
 
@@ -396,7 +500,7 @@ public class CityDataService {
             City fallbackMatch = null;
             double fallbackDist = Double.MAX_VALUE;
 
-            for (City candidate : allCities) {
+            for (City candidate : corridorHubs) {
                 if (chosenCities.contains(candidate.city().toLowerCase(Locale.ROOT))) continue;
 
                 double distToTarget = calculateDistance(targetPoint, candidate);

@@ -6,7 +6,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4.4-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![GroqCloud](https://img.shields.io/badge/GroqCloud_LPU-Hybrid_AI-F55036?style=for-the-badge)](https://console.groq.com/)
 [![OpenWeather](https://img.shields.io/badge/OpenWeather-5--Day_Forecast-EB6E4B?style=for-the-badge)](https://openweathermap.org/forecast5)
-[![Status](https://img.shields.io/badge/Tests-26%2F26_Passing-brightgreen?style=for-the-badge)](https://github.com/harshitsaini-hub/visionIQ)
+[![Status](https://img.shields.io/badge/Tests-30%2F30_Passing-brightgreen?style=for-the-badge)](https://github.com/harshitsaini-hub/visionIQ)
 
 ---
 
@@ -59,7 +59,7 @@ Rather than letting an unconstrained LLM guess Indian geography or invent carrie
 | System Component | Technology | Responsibility |
 | :--- | :--- | :--- |
 | **API & Validation Gate** | Java 17+, Spring Boot 3.4.4, Jakarta Validation | Strict regex + two-tier location validation (`400` / `422`), OpenAPI docs, `GlobalExceptionHandler` |
-| **Spatial Corridor Engine** | Java Haversine + Bounding-Box Projection | `103` Indian logistics hubs across `31` States/UTs narrowed to `<= 6` corridor candidates |
+| **Spatial & Location Registry** | H2 `locations` Table (`19,238` Indian PINs, `35` States/UTs) + Java Haversine Funnel | Real-time `/api/locations/search` prefix search (`B` → `Bh` → `Bho`, `462*`) + `103` corridor transit hubs (`<= 6` nodes) |
 | **Carrier Registry & Simulation** | H2 In-Memory SQL (`2.3.232`), JPA/Hibernate | `23` active seeded carriers (`Road: 14`, `Multi: 4`, `Air: 3`, `Rail: 2`; `7` cold-chain operators) + explicit tariff/ETA formulas |
 | **Meteorological Telemetry** | OpenWeatherMap REST v2.5 (`units=metric`) | Deduplicated per `(pincode, day)` up to 5 days ahead with explicit IST fetch timestamps & honest offline states |
 | **Cognitive Reasoning** | GroqCloud LPU (`openai/gpt-oss-20b` + fallbacks; optional Gemini failover) | Unmapped freeform cargo resolution, corridor stop sequencing, and weather risk trade-off insights |
@@ -102,7 +102,7 @@ $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{
 - **Weather Feed:** OpenWeatherMap REST API v2.5 (`weather` & 5-day `forecast`)
 - **Database:** H2 In-Memory Database (`jdbc:h2:mem:visioniqdb`)
 - **Frontend:** HTML5, CSS3 (Grid/Flexbox/`@media print`), Vanilla JavaScript
-- **Testing:** JUnit 5, Mockito, Spring MockMvc (`26/26` automated tests across `8` test classes)
+- **Testing:** JUnit 5, Mockito, Spring MockMvc (`30/30` automated tests across `9` test classes)
 
 ---
 
@@ -126,7 +126,7 @@ $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{
    VISIONIQ_FAIL_FAST=true
    ```
 
-2. **Run Automated Tests (`26/26` JUnit 5 / MockMvc):**
+2. **Run Automated Tests (`30/30` JUnit 5 / MockMvc):**
    ```powershell
    .\mvnw.cmd clean test
    ```

@@ -10,7 +10,7 @@ public class RouteRequest {
 
     @NotBlank(message = "Origin location is required")
     @Pattern(
-            regexp = "^([1-9][0-9]{5}|[A-Za-z][A-Za-z\\s'-]{1,59}|[A-Za-z][A-Za-z\\s'-]{1,59}\\s*\\([1-9][0-9]{5}\\))$",
+            regexp = "^([1-9][0-9]{5}|[A-Za-z][A-Za-z\\s.'&-]{1,80}|[A-Za-z][A-Za-z0-9\\s.,'&/-]{1,80}\\s*\\([1-9][0-9]{5}\\))$",
             message = "Invalid origin format: enter a city name (letters/spaces only) or a 6-digit Indian PIN code"
     )
     @Schema(example = "110001")
@@ -18,7 +18,7 @@ public class RouteRequest {
 
     @NotBlank(message = "Destination location is required")
     @Pattern(
-            regexp = "^([1-9][0-9]{5}|[A-Za-z][A-Za-z\\s'-]{1,59}|[A-Za-z][A-Za-z\\s'-]{1,59}\\s*\\([1-9][0-9]{5}\\))$",
+            regexp = "^([1-9][0-9]{5}|[A-Za-z][A-Za-z\\s.'&-]{1,80}|[A-Za-z][A-Za-z0-9\\s.,'&/-]{1,80}\\s*\\([1-9][0-9]{5}\\))$",
             message = "Invalid destination format: enter a city name (letters/spaces only) or a 6-digit Indian PIN code"
     )
     @Schema(example = "400001")

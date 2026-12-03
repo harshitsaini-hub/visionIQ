@@ -51,10 +51,14 @@ public class RouteController {
         RouteResponse response = new RouteResponse();
         response.setOrigin(resolvedOriginPin);
         response.setOriginCity(validatedEndpoints.origin().city());
-        response.setOriginSource("Deterministic Registry (cities.json 103 Indian hubs)");
+        response.setOriginSource(validatedEndpoints.origin().majorHub()
+                ? "All-India Location DB (Major Freight Hub)"
+                : "All-India Location DB (" + validatedEndpoints.origin().district() + ", " + validatedEndpoints.origin().state() + ")");
         response.setDestination(resolvedDestPin);
         response.setDestinationCity(validatedEndpoints.destination().city());
-        response.setDestinationSource("Deterministic Registry (cities.json 103 Indian hubs)");
+        response.setDestinationSource(validatedEndpoints.destination().majorHub()
+                ? "All-India Location DB (Major Freight Hub)"
+                : "All-India Location DB (" + validatedEndpoints.destination().district() + ", " + validatedEndpoints.destination().state() + ")");
         response.setCargoType(effectiveCargoType);
         response.setRouteInsight(carrierService.getLastRouteInsight());
         response.setStatus("SUCCESS");

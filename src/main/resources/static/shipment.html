@@ -45,7 +45,7 @@
       <div class="hero-text">
         <div class="hero-pill-badge">
           <span class="material-symbols-outlined" style="font-size: 16px;">spatial_audio_off</span>
-          <span>Dual City &amp; PIN Auto-Resolution (103 Indian Hubs)</span>
+          <span id="hubBadgeLabel">Dual City &amp; PIN Auto-Resolution (All-India 19,238 PINs)</span>
         </div>
         <h1 class="hero-heading">
           Configure Your <span class="hero-accent">Consignment Parameters</span>
@@ -86,7 +86,7 @@
                 <span class="material-symbols-outlined">alt_route</span>
                 <span>01. Route Corridor &amp; Hub Resolution</span>
               </div>
-              <span class="panel-subtext">103 Mapped Hubs</span>
+              <span class="panel-subtext" id="panelHubCount">19,238 Indexed Locations</span>
             </div>
 
             <div class="route-inputs-wrapper">
@@ -285,9 +285,27 @@
     let citiesData = [];
     let stateDirectory = {};
     let citiesLoadPromise = null;
+    const locationSearchCache = new Map();
     const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
-    const CITY_NAME_REGEX = /^[A-Za-z][A-Za-z\s'-]{1,59}$/;
-    const CITY_WITH_PIN_REGEX = /^([A-Za-z][A-Za-z\s'-]{1,59})\s*\(([1-9][0-9]{5})\)$/;
+    const CITY_NAME_REGEX = /^[A-Za-z][A-Za-z\s.'&-]{1,80}$/;
+    const CITY_WITH_PIN_REGEX = /^([A-Za-z][A-Za-z0-9\s.,'&/-]{1,80})\s*\(([1-9][0-9]{5})\)$/;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function highlightPrefix(text, prefixLen) {
+      const safe = String(text ?? '');
+      if (!prefixLen || prefixLen <= 0 || prefixLen > safe.length) {
+        return escapeHtml(safe);
+      }
+      return `<mark class="ac-match">${escapeHtml(safe.slice(0, prefixLen))}</mark>${escapeHtml(safe.slice(prefixLen))}`;
+    }
 
     const BROAD_REGIONS = {
       'ncr': ['Delhi (110001)', 'Gurgaon (122001)', 'Noida (201301)', 'Ghaziabad (201001)', 'Faridabad (121001)'],
@@ -317,6 +335,26 @@
       }
     }
 
+    async function refreshLocationStats() {
+      try {
+        const res = await fetch('/api/locations/stats');
+        if (res.ok) {
+          const stats = await res.json();
+          const total = Number(stats.totalLocations || 0).toLocaleString('en-IN');
+          const states = Number(stats.statesCount || 35);
+          const badgeEl = document.getElementById('hubBadgeLabel');
+          const panelEl = document.getElementById('panelHubCount');
+          if (badgeEl && stats.totalLocations) {
+            badgeEl.textContent = `Dual City & PIN Auto-Resolution (${total} Indian PINs • ${states} States/UTs)`;
+          }
+          if (panelEl && stats.totalLocations) {
+            panelEl.textContent = `${total} Indexed Locations`;
+          }
+        }
+      } catch (err) {
+      }
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
       setTimeout(() => {
         const overlay = document.getElementById('page-transition');
@@ -324,6 +362,7 @@
       }, 50);
 
       citiesLoadPromise = loadCitiesRegistry();
+      refreshLocationStats();
       await citiesLoadPromise;
 
       setupAutocomplete('originInput', 'originPincode', 'originCityName', 'originDropdown');
@@ -331,68 +370,227 @@
       restoreValidationRedirectIfPresent();
     });
 
+    function normalizeLivePrefix(raw) {
+      let s = (raw || '').trim();
+      const parenIdx = s.indexOf(' (');
+      if (parenIdx > 0 && !s.endsWith(')')) {
+        s = s.slice(0, parenIdx).trim();
+      }
+      return s;
+    }
+
     function setupAutocomplete(inputId, pincodeId, cityNameId, dropdownId) {
       const input = document.getElementById(inputId);
       const hiddenPincode = document.getElementById(pincodeId);
       const hiddenCity = document.getElementById(cityNameId);
       const dropdown = document.getElementById(dropdownId);
 
+      let abortController = null;
+      let currentMatches = [];
+      let activeIndex = -1;
+
+      function closeDropdown(clearContent = false) {
+        dropdown.classList.remove('open');
+        activeIndex = -1;
+        if (clearContent) {
+          setTimeout(() => {
+            if (!dropdown.classList.contains('open')) dropdown.innerHTML = '';
+          }, 220);
+        }
+      }
+
+      function updateActiveHighlight(newIndex) {
+        const rows = dropdown.querySelectorAll('.autocomplete-item');
+        if (rows.length === 0) {
+          activeIndex = -1;
+          return;
+        }
+        rows.forEach(el => el.classList.remove('active'));
+        if (newIndex < 0) newIndex = rows.length - 1;
+        if (newIndex >= rows.length) newIndex = 0;
+        activeIndex = newIndex;
+        const target = rows[activeIndex];
+        target.classList.add('active');
+        target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      function renderDropdownMatches(queryClean, matches, totalMatches) {
+        currentMatches = matches;
+        activeIndex = -1;
+
+        if (!queryClean) {
+          closeDropdown(true);
+          return;
+        }
+
+        if (matches.length === 0) {
+          dropdown.innerHTML = `<div class="autocomplete-empty">No Indian city or PIN starting with <strong>${escapeHtml(queryClean)}</strong></div>`;
+          dropdown.classList.add('open');
+          return;
+        }
+
+        const isDigitQuery = /^\d+$/.test(queryClean);
+        const qLen = queryClean.length;
+
+        const rowsHtml = matches.map((c, idx) => {
+          const cityHtml = isDigitQuery ? escapeHtml(c.city) : highlightPrefix(c.city, qLen);
+          const pinHtml = isDigitQuery ? highlightPrefix(c.pincode, qLen) : escapeHtml(c.pincode);
+          const subLabel = (c.district && c.district.toLowerCase() !== c.city.toLowerCase())
+            ? `${c.district}, ${c.state}`
+            : (c.state || '');
+          const hubBadge = c.majorHub ? '<span class="auto-hub-tag">Hub</span>' : '';
+
+          return `
+            <div class="autocomplete-item" role="option" data-idx="${idx}"
+                 data-city="${escapeHtml(c.city)}"
+                 data-pincode="${escapeHtml(c.pincode)}"
+                 data-district="${escapeHtml(c.district || c.city)}"
+                 data-state="${escapeHtml(c.state || '')}">
+              <div class="auto-city-info">
+                <div class="auto-city-row">
+                  <span class="auto-city-name">${cityHtml}</span>
+                  ${hubBadge}
+                </div>
+                <span class="auto-city-state">${escapeHtml(subLabel)}</span>
+              </div>
+              <span class="auto-pincode-badge">${pinHtml}</span>
+            </div>
+          `;
+        }).join('');
+
+        const footerText = totalMatches > matches.length
+          ? `Showing top ${matches.length} of ${totalMatches.toLocaleString('en-IN')} starting with "${escapeHtml(queryClean)}"`
+          : `${totalMatches.toLocaleString('en-IN')} ${totalMatches === 1 ? 'match' : 'matches'} starting with "${escapeHtml(queryClean)}"`;
+
+        dropdown.innerHTML = rowsHtml + `
+          <div class="autocomplete-meta-footer">
+            <span>${footerText}</span>
+            <span>&uarr;&darr; &bull; Enter</span>
+          </div>
+        `;
+        dropdown.scrollTop = 0;
+        dropdown.classList.add('open');
+      }
+
+      async function runLiveSearch(rawVal) {
+        const cleanQuery = normalizeLivePrefix(rawVal);
+        if (cleanQuery.length < 1) {
+          currentMatches = [];
+          closeDropdown(true);
+          return;
+        }
+
+        const cacheKey = cleanQuery.toLowerCase();
+        if (locationSearchCache.has(cacheKey)) {
+          const cached = locationSearchCache.get(cacheKey);
+          renderDropdownMatches(cleanQuery, cached.results, cached.totalMatches);
+          return;
+        }
+
+        if (abortController) abortController.abort();
+        abortController = new AbortController();
+
+        try {
+          const url = `/api/locations/search?q=${encodeURIComponent(cleanQuery)}&limit=50`;
+          const res = await fetch(url, { signal: abortController.signal });
+          if (res.ok) {
+            const payload = await res.json();
+            const results = Array.isArray(payload.results) ? payload.results : [];
+            const totalMatches = Number(payload.totalMatches ?? results.length);
+            locationSearchCache.set(cacheKey, { results, totalMatches });
+            if (normalizeLivePrefix(input.value).toLowerCase() === cacheKey) {
+              renderDropdownMatches(cleanQuery, results, totalMatches);
+            }
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+
+        const lower = cleanQuery.toLowerCase();
+        const isDigits = /^\d+$/.test(cleanQuery);
+        const offlineAll = citiesData.filter(c =>
+          isDigits ? c.pincode.startsWith(lower) : c.city.toLowerCase().startsWith(lower)
+        );
+        renderDropdownMatches(cleanQuery, offlineAll.slice(0, 50), offlineAll.length);
+      }
+
+      // Prevent input blur while clicking items or dragging dropdown scrollbar
+      dropdown.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+      });
+
+      dropdown.addEventListener('click', (e) => {
+        const itemEl = e.target.closest('.autocomplete-item');
+        if (!itemEl) return;
+        selectCityItem(
+          inputId,
+          pincodeId,
+          cityNameId,
+          dropdownId,
+          itemEl.dataset.city,
+          itemEl.dataset.pincode,
+          itemEl.dataset.state
+        );
+      });
+
       input.addEventListener('input', () => {
         hiddenPincode.value = '';
         hiddenCity.value = '';
         clearFieldValidationHighlight(inputId);
         hideValidationBanner();
+        runLiveSearch(input.value);
+      });
 
-        const query = input.value.trim().toLowerCase();
-        if (query.length < 1 || citiesData.length === 0) {
-          dropdown.classList.remove('open');
-          dropdown.innerHTML = '';
-          return;
+      input.addEventListener('focus', () => {
+        const val = input.value.trim();
+        if (val.length >= 1 && !CITY_WITH_PIN_REGEX.test(val)) {
+          runLiveSearch(val);
         }
+      });
 
-        const matches = citiesData.filter(c =>
-          c.city.toLowerCase().startsWith(query) ||
-          c.city.toLowerCase().includes(query) ||
-          c.pincode.startsWith(query)
-        ).slice(0, 7);
-
-        if (matches.length === 0) {
-          dropdown.classList.remove('open');
-          dropdown.innerHTML = '';
-          return;
+      input.addEventListener('keydown', (e) => {
+        const isOpen = dropdown.classList.contains('open');
+        if (e.key === 'ArrowDown') {
+          if (!isOpen && input.value.trim().length >= 1) {
+            runLiveSearch(input.value);
+            return;
+          }
+          if (currentMatches.length > 0) {
+            e.preventDefault();
+            updateActiveHighlight(activeIndex + 1);
+          }
+        } else if (e.key === 'ArrowUp') {
+          if (isOpen && currentMatches.length > 0) {
+            e.preventDefault();
+            updateActiveHighlight(activeIndex - 1);
+          }
+        } else if (e.key === 'Enter') {
+          if (isOpen && currentMatches.length > 0) {
+            e.preventDefault();
+            const chosen = currentMatches[activeIndex >= 0 ? activeIndex : 0];
+            if (chosen) {
+              selectCityItem(inputId, pincodeId, cityNameId, dropdownId, chosen.city, chosen.pincode, chosen.state);
+            }
+          }
+        } else if (e.key === 'Escape') {
+          if (isOpen) {
+            e.preventDefault();
+            closeDropdown(false);
+          }
         }
-
-        dropdown.innerHTML = matches.map(c => `
-          <div class="autocomplete-item" onclick="selectCityItem('${inputId}', '${pincodeId}', '${cityNameId}', '${dropdownId}', '${c.city}', '${c.pincode}', '${c.state}')">
-            <div class="auto-city-info">
-              <span class="auto-city-name">${c.city}</span>
-              <span class="auto-city-state">${c.state}</span>
-            </div>
-            <span class="auto-pincode-badge">${c.pincode}</span>
-          </div>
-        `).join('');
-
-        dropdown.classList.add('open');
       });
 
       input.addEventListener('blur', () => {
-        setTimeout(() => {
-          dropdown.classList.remove('open');
-          const val = input.value.trim();
-          if (PINCODE_REGEX.test(val)) {
-            const match = citiesData.find(c => c.pincode === val);
-            if (match) {
-              hiddenPincode.value = match.pincode;
-              hiddenCity.value = match.city;
-            }
-          } else if (CITY_NAME_REGEX.test(val)) {
-            const match = citiesData.find(c => c.city.toLowerCase() === val.toLowerCase());
-            if (match) {
-              hiddenPincode.value = match.pincode;
-              hiddenCity.value = match.city;
-            }
+        closeDropdown(false);
+        const val = input.value.trim();
+        if (PINCODE_REGEX.test(val)) {
+          const cachedHit = currentMatches.find(c => c.pincode === val) || citiesData.find(c => c.pincode === val);
+          if (cachedHit) {
+            hiddenPincode.value = cachedHit.pincode;
+            hiddenCity.value = cachedHit.city;
           }
-        }, 200);
+        }
       });
     }
 
@@ -482,7 +680,7 @@
       document.getElementById('perishableToggle').checked = isPerishable;
     }
 
-    function validateStrictEndpoint(rawText, fieldName) {
+    async function validateStrictEndpoint(rawText, fieldName) {
       const label = fieldName === 'origin' ? 'Source' : 'Destination';
       const trimmed = (rawText || '').trim();
 
@@ -496,38 +694,11 @@
         };
       }
 
-      const cityPinMatch = trimmed.match(CITY_WITH_PIN_REGEX);
-      if (cityPinMatch) {
-        const cityPart = cityPinMatch[1].trim();
-        const pinPart = cityPinMatch[2].trim();
-        const found = citiesData.find(c => c.pincode === pinPart && c.city.toLowerCase() === cityPart.toLowerCase());
-        if (found) {
-          return { valid: true, city: found.city, pincode: found.pincode };
-        }
-        return {
-          valid: false,
-          errorType: 'UNKNOWN_LOCATION_ERROR',
-          field: fieldName,
-          message: `Unrecognized ${label} entry '${trimmed}': does not match a valid city and PIN pair in our supported hub directory.`,
-          suggestions: []
-        };
-      }
+      const isCityPin = CITY_WITH_PIN_REGEX.test(trimmed);
+      const isPin = PINCODE_REGEX.test(trimmed);
+      const isCityName = CITY_NAME_REGEX.test(trimmed);
 
-      if (PINCODE_REGEX.test(trimmed)) {
-        const byPin = citiesData.find(c => c.pincode === trimmed);
-        if (byPin) {
-          return { valid: true, city: byPin.city, pincode: byPin.pincode };
-        }
-        return {
-          valid: false,
-          errorType: 'UNKNOWN_LOCATION_ERROR',
-          field: fieldName,
-          message: `PIN code '${trimmed}' for ${label} is unrecognized or outside our supported 103-hub Indian directory.`,
-          suggestions: []
-        };
-      }
-
-      if (!CITY_NAME_REGEX.test(trimmed)) {
+      if (!isCityPin && !isPin && !isCityName) {
         return {
           valid: false,
           errorType: 'INVALID_FORMAT',
@@ -537,10 +708,64 @@
         };
       }
 
+      try {
+        const res = await fetch(`/api/locations/resolve?q=${encodeURIComponent(trimmed)}&field=${encodeURIComponent(fieldName)}`);
+        const data = await res.json();
+        if (res.ok) {
+          return {
+            valid: true,
+            city: data.city,
+            pincode: data.pincode,
+            district: data.district || data.city,
+            state: data.state || ''
+          };
+        }
+        return {
+          valid: false,
+          errorType: data.errorType || 'UNKNOWN_LOCATION_ERROR',
+          field: data.field || fieldName,
+          message: data.message || `Validation failed for ${label} '${trimmed}'.`,
+          suggestions: Array.isArray(data.suggestions) ? data.suggestions : []
+        };
+      } catch (err) {
+      }
+
+      // Offline fallback to cached 103-hub JSON
+      const cityPinMatch = trimmed.match(CITY_WITH_PIN_REGEX);
+      if (cityPinMatch) {
+        const cityPart = cityPinMatch[1].trim();
+        const pinPart = cityPinMatch[2].trim();
+        const found = citiesData.find(c => c.pincode === pinPart && c.city.toLowerCase() === cityPart.toLowerCase());
+        if (found) {
+          return { valid: true, city: found.city, pincode: found.pincode, district: found.city, state: found.state };
+        }
+        return {
+          valid: false,
+          errorType: 'UNKNOWN_LOCATION_ERROR',
+          field: fieldName,
+          message: `Unrecognized ${label} entry '${trimmed}': does not match a valid city and PIN pair.`,
+          suggestions: []
+        };
+      }
+
+      if (isPin) {
+        const byPin = citiesData.find(c => c.pincode === trimmed);
+        if (byPin) {
+          return { valid: true, city: byPin.city, pincode: byPin.pincode, district: byPin.city, state: byPin.state };
+        }
+        return {
+          valid: false,
+          errorType: 'UNKNOWN_LOCATION_ERROR',
+          field: fieldName,
+          message: `PIN code '${trimmed}' for ${label} is unrecognized or outside our supported Indian PIN directory.`,
+          suggestions: []
+        };
+      }
+
       const lower = trimmed.toLowerCase();
       const exactCity = citiesData.find(c => c.city.toLowerCase() === lower);
       if (exactCity) {
-        return { valid: true, city: exactCity.city, pincode: exactCity.pincode };
+        return { valid: true, city: exactCity.city, pincode: exactCity.pincode, district: exactCity.city, state: exactCity.state };
       }
 
       if (stateDirectory[lower] && stateDirectory[lower].length > 0) {
@@ -619,10 +844,15 @@
         suggEl.innerHTML = suggestions.map(item => {
           const match = item.match(/^(.+?)\s*\((\d{6})\)$/);
           if (match) {
-            return `<button type="button" class="suggestion-chip" onclick="selectCityItem('${targetInputId}', '${pinInputId}', '${cityInputId}', '${dropId}', '${match[1]}', '${match[2]}', '')">${item}</button>`;
+            return `<button type="button" class="suggestion-chip" data-city="${escapeHtml(match[1])}" data-pin="${escapeHtml(match[2])}">${escapeHtml(item)}</button>`;
           }
           return '';
         }).join('');
+        suggEl.querySelectorAll('.suggestion-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectCityItem(targetInputId, pinInputId, cityInputId, dropId, btn.dataset.city, btn.dataset.pin, '');
+          });
+        });
       } else {
         suggEl.innerHTML = '';
       }
@@ -665,19 +895,23 @@
       const originRaw = document.getElementById('originInput').value.trim();
       const destRaw = document.getElementById('destInput').value.trim();
 
-      const originCheck = validateStrictEndpoint(originRaw, 'origin');
+      const originCheck = await validateStrictEndpoint(originRaw, 'origin');
       if (!originCheck.valid) {
         showValidationBanner(originCheck.errorType, originCheck.field, originCheck.message, originCheck.suggestions);
         return;
       }
 
-      const destCheck = validateStrictEndpoint(destRaw, 'destination');
+      const destCheck = await validateStrictEndpoint(destRaw, 'destination');
       if (!destCheck.valid) {
         showValidationBanner(destCheck.errorType, destCheck.field, destCheck.message, destCheck.suggestions);
         return;
       }
 
-      if (originCheck.pincode === destCheck.pincode || originCheck.city.toLowerCase() === destCheck.city.toLowerCase()) {
+      const samePin = originCheck.pincode === destCheck.pincode;
+      const samePlace = originCheck.city.toLowerCase() === destCheck.city.toLowerCase()
+        && (originCheck.district || '').toLowerCase() === (destCheck.district || '').toLowerCase()
+        && (originCheck.state || '').toLowerCase() === (destCheck.state || '').toLowerCase();
+      if (samePin || samePlace) {
         showValidationBanner(
           'SAME_ORIGIN_DESTINATION',
           'destination',

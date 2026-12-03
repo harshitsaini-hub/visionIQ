@@ -85,7 +85,7 @@
       <div class="provenance-banner" id="provenanceBanner" style="display: none;">
         <div class="provenance-badges-group">
           <span class="prov-badge live" id="provWeatherBadge">OpenWeather Telemetry</span>
-          <span class="prov-badge simulated" id="provLocationBadge">Source/Dest: Hub Registry (cities.json)</span>
+          <span class="prov-badge simulated" id="provLocationBadge">Source/Dest: All-India Location DB</span>
           <span class="prov-badge simulated" id="provModelBadge">Tariffs, ETAs, Scores, Grades: Model-Simulated</span>
           <span class="prov-badge simulated" id="provWaypointBadge">Waypoints: Verified Corridor</span>
         </div>
@@ -239,7 +239,7 @@
       const displayCargo = (savedQueryData.displayCargo || (cargoType === 'Other' && savedQueryData.customCargoType ? savedQueryData.customCargoType : cargoType)).trim();
       const priority = (savedQueryData.priority || 'BALANCED').trim();
 
-      const validFormat = /^([1-9][0-9]{5}|[A-Za-z][A-Za-z\s'-]{1,59})$/;
+      const validFormat = /^([1-9][0-9]{5}|[A-Za-z][A-Za-z\s.'&-]{1,80}|[A-Za-z][A-Za-z0-9\s.,'&/-]{1,80}\s*\([1-9][0-9]{5}\))$/;
       if (!validFormat.test(origin) || !validFormat.test(destination)) {
         redirectToShipmentWithError({
           errorType: 'INVALID_FORMAT',
@@ -383,6 +383,13 @@
         weatherBadgeEl.textContent = isLiveWeather
           ? `Live Weather: OpenWeather API \u2022 Fetched ${routeResponseMeta.telemetryDisplayTime}`
           : `Weather: ${routeResponseMeta.weatherSource || 'Unavailable'}`;
+      }
+
+      const locationBadgeEl = document.getElementById('provLocationBadge');
+      if (locationBadgeEl) {
+        locationBadgeEl.textContent = isFallback
+          ? 'Source/Dest: Offline Hub Registry (cities.json)'
+          : 'Source/Dest: All-India PIN DB (19,238 Locations)';
       }
 
       const waypointBadgeEl = document.getElementById('provWaypointBadge');

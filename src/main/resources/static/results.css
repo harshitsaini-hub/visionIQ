@@ -314,7 +314,8 @@
   color: var(--color-slate-900);
 }
 
-.filter-chip.active {
+.filter-chip.active,
+.filter-chip.active:hover {
   background: var(--color-slate-900);
   border-color: var(--color-slate-900);
   color: #FFFFFF;

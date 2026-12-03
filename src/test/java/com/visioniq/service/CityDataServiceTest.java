@@ -72,4 +72,35 @@ class CityDataServiceTest {
         );
         assertEquals("UNKNOWN_LOCATION_ERROR", unknownEx.getErrorType());
     }
+
+    @Test
+    @DisplayName("All-India location directory should load 19,000+ PINs and filter strict prefixes progressively (B -> Bh -> Bho)")
+    void testAllIndiaPrefixFilteringAndResolution() {
+        assertTrue(cityDataService.getAllLocations().size() >= 19000,
+                "Expected full All-India PIN directory (>=19,000 rows), got: " + cityDataService.getAllLocations().size());
+        assertEquals(103, cityDataService.getCorridorHubsCount());
+
+        CityDataService.PrefixSearchResult resB = cityDataService.searchPrefix("B", 50);
+        CityDataService.PrefixSearchResult resBh = cityDataService.searchPrefix("bh", 50);
+        CityDataService.PrefixSearchResult resBho = cityDataService.searchPrefix("Bho", 50);
+
+        assertTrue(resB.totalMatches() > resBh.totalMatches(), "'B' should match more cities than 'Bh'");
+        assertTrue(resBh.totalMatches() > resBho.totalMatches(), "'Bh' should match more cities than 'Bho'");
+        assertFalse(resBho.matches().isEmpty(), "'Bho' should match Bhopal and other Bho* places");
+        assertEquals("Bhopal", resBho.matches().get(0).city(), "Primary major hub Bhopal should rank first for 'Bho'");
+        assertTrue(resBho.matches().stream().allMatch(c -> c.city().toLowerCase().startsWith("bho")),
+                "All 'Bho' search hits must strictly start with 'Bho'");
+
+        CityDataService.PrefixSearchResult resPin = cityDataService.searchPrefix("462", 25);
+        assertFalse(resPin.matches().isEmpty());
+        assertEquals("462001", resPin.matches().get(0).pincode());
+        assertTrue(resPin.matches().stream().allMatch(c -> c.pincode().startsWith("462")));
+
+        // Verify non-103-hub cities and dropdown "Place (PIN)" format resolve accurately
+        CityDataService.City kakinada = cityDataService.resolveStrictLocation("Kakinada", "origin");
+        assertEquals("533001", kakinada.pincode());
+
+        CityDataService.City sectorPin = cityDataService.resolveStrictLocation("Sector 16 (160015)", "destination");
+        assertEquals("160015", sectorPin.pincode());
+    }
 }
