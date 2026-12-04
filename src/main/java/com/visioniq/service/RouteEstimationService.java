@@ -10,8 +10,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -65,8 +67,9 @@ public class RouteEstimationService {
 
         double straightDistKm = cityDataService.calculateDistance(originInfo, destInfo);
         if (safeOrigin.equals(safeDest) || (straightDistKm >= 0 && straightDistKm < 45.0)) {
+            int metroEndDay = Math.max(1, estimatedDays);
             stops.add(new RouteStop(0, originCityName, safeOrigin));
-            stops.add(new RouteStop(1, destCityName, safeDest));
+            stops.add(new RouteStop(metroEndDay, destCityName, safeDest));
             RouteEstimationOutcome localOutcome = new RouteEstimationOutcome(
                     stops,
                     "Direct Metro Dispatch (<45 km Haversine)",
@@ -76,7 +79,7 @@ public class RouteEstimationService {
             return localOutcome;
         }
 
-        List<CityDataService.City> candidateHubs = cityDataService.findCandidateHubs(safeOrigin, safeDest, 6);
+        List<CityDataService.City> candidateHubs = cityDataService.findCandidateHubs(safeOrigin, safeDest, 6, safeMode);
 
         String candidateStr = candidateHubs.isEmpty()
                 ? "Direct Origin-to-Destination Corridor"
@@ -84,11 +87,17 @@ public class RouteEstimationService {
                         .map(c -> c.city() + " (Pincode: " + c.pincode() + ")")
                         .collect(Collectors.joining(", "));
 
+        boolean isAirMode = "air".equalsIgnoreCase(safeMode);
         String modeGuidance = switch (safeMode.toLowerCase()) {
-            case "air" -> "Aviation cargo corridor via major airport cargo hubs";
-            case "rail" -> "Indian Railways Dedicated Freight Corridor / major rail junctions";
-            default -> "Major Indian National Highway logistics corridors (NH-44, NH-48, etc.)";
+            case "air" -> "Aviation air-cargo corridor. Intermediate transit stops MUST ONLY be cities with operational major commercial/cargo airports (e.g., Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Kolkata, Ahmedabad, Pune, Jaipur, Lucknow, Nagpur, Bhopal, Indore, Chandigarh, Patna, Bhubaneswar, Guwahati, Kochi, Visakhapatnam). NEVER pick non-airport cities (such as Haridwar, Susner, Mathura, Jhansi, Sagar, or Satna) for air transshipment.";
+            case "rail" -> "Indian Railways freight corridor / Dedicated Freight Corridor (DFC) & CONCOR ICDs. Intermediate stops MUST be realistic major railway junctions and freight yards along the rail path connecting origin and destination PINs.";
+            case "multi" -> "Multimodal Freight Corridor linking major highway logistics parks, dry ports, and rail/air gateways between origin and destination PINs.";
+            default -> "Major Indian National Highway logistics corridors (NH-44, NH-48, NH-27, NH-16, Golden Quadrilateral) and regional industrial freight parks.";
         };
+
+        String modeStrictRule = isAirMode
+                ? "6. AIR TRANSIT REALISM: Every intermediate city (Day 1 to N-1) MUST possess a real operational commercial/cargo airport; prefer direct origin->destination or 1 major regional airport hub rather than adding non-airport towns."
+                : "6. SURFACE/RAIL REALISM: Intermediate cities (Day 1 to N-1) MUST be realistic major freight junctions, logistics parks, or national highway hubs on the corridor—no tiny towns or backward detours.";
 
         String prompt = """
                 You are an Indian logistics route predictor and freight corridor expert.
@@ -108,14 +117,16 @@ public class RouteEstimationService {
                    - "pincode": string (6-digit Indian pincode)
                 3. Day 0 MUST be %s (Pincode: %s).
                 4. Day %d MUST be %s (Pincode: %s).
-                5. For intermediate days (Day 1 to %d), select and sequence logically from the corridor hubs in forward geographical order. Never pick cities off the route corridor.
+                5. For intermediate days (Day 1 to %d), select and sequence logically from the validated corridor hubs in forward geographical order. Never pick cities off the route corridor.
+                %s
                 """.formatted(
                 originCityName, safeOrigin, destCityName, safeDest, safeMode, modeGuidance, estimatedDays,
                 candidateStr,
                 estimatedDays,
                 originCityName, safeOrigin,
                 estimatedDays, destCityName, safeDest,
-                Math.max(1, estimatedDays - 1)
+                Math.max(1, estimatedDays - 1),
+                modeStrictRule
         );
 
         String aiResponseRaw = geminiService.callGemini(prompt);
@@ -138,6 +149,10 @@ public class RouteEstimationService {
                             String pincodeRaw = item.has("pincode") ? item.get("pincode").asText() : "";
 
                             CityDataService.City matchedCity = cityDataService.findByCityName(cleanCity);
+                            boolean isIntermediate = day > 0 && day < estimatedDays;
+                            if (isAirMode && isIntermediate && (matchedCity == null || !cityDataService.isHubEligibleForMode(matchedCity, "Air"))) {
+                                continue;
+                            }
                             String finalCity = matchedCity != null ? matchedCity.city() : cleanCity;
                             String pincode = (pincodeRaw != null && pincodeRaw.trim().matches("^[1-9][0-9]{5}$"))
                                     ? pincodeRaw.trim()
@@ -161,16 +176,64 @@ public class RouteEstimationService {
             }
         }
 
-        boolean needsFallback = stops.isEmpty() || stops.size() < 2 || (estimatedDays >= 2 && stops.size() < 3);
+        boolean allowDirectAir = isAirMode && candidateHubs.isEmpty();
+        boolean needsFallback = stops.isEmpty() || stops.size() < 2 || (!allowDirectAir && estimatedDays >= 2 && stops.size() < 3);
         if (needsFallback) {
-            stops = generateVectorPathStops(safeOrigin, safeDest, estimatedDays);
+            stops = generateVectorPathStops(safeOrigin, safeDest, estimatedDays, safeMode);
             sourceLabel = "Deterministic Vector Projection (cities.json Haversine)";
         }
 
-        stops.sort(Comparator.comparingInt(RouteStop::getDay));
+        stops = normalizeStopsToEta(stops, originCityName, safeOrigin, destCityName, safeDest, estimatedDays);
         RouteEstimationOutcome outcome = new RouteEstimationOutcome(stops, sourceLabel, timestamp);
         estimationCache.put(cacheKey, outcome);
         return outcome;
+    }
+
+    private List<RouteStop> normalizeStopsToEta(
+            List<RouteStop> rawStops,
+            String originCity,
+            String originPin,
+            String destCity,
+            String destPin,
+            int estimatedDays) {
+        if (estimatedDays <= 0) {
+            return List.of(new RouteStop(0, originCity, originPin));
+        }
+
+        List<RouteStop> sorted = new ArrayList<>(rawStops);
+        sorted.sort(Comparator.comparingInt(RouteStop::getDay));
+
+        int maxIntermediate = Math.max(0, estimatedDays - 1);
+        List<RouteStop> intermediates = new ArrayList<>();
+        Set<String> seenCities = new HashSet<>();
+        seenCities.add(originCity.toLowerCase());
+        seenCities.add(destCity.toLowerCase());
+
+        for (RouteStop stop : sorted) {
+            if (intermediates.size() >= maxIntermediate) break;
+            if (stop.getCity() == null || stop.getCity().isBlank()) continue;
+            String key = stop.getCity().trim().toLowerCase();
+            if (seenCities.contains(key)) continue;
+            seenCities.add(key);
+            intermediates.add(stop);
+        }
+
+        List<RouteStop> normalized = new ArrayList<>();
+        normalized.add(new RouteStop(0, originCity, originPin));
+
+        int prevDay = 0;
+        for (int i = 0; i < intermediates.size(); i++) {
+            int remainingNeeded = intermediates.size() - i;
+            int maxAllowedDay = estimatedDays - remainingNeeded;
+            int idealDay = (int) Math.round(((double) (i + 1) * estimatedDays) / (intermediates.size() + 1));
+            int assignedDay = Math.max(prevDay + 1, Math.min(maxAllowedDay, idealDay));
+            RouteStop mid = intermediates.get(i);
+            normalized.add(new RouteStop(assignedDay, mid.getCity(), mid.getPincode()));
+            prevDay = assignedDay;
+        }
+
+        normalized.add(new RouteStop(estimatedDays, destCity, destPin));
+        return normalized;
     }
 
     private JsonNode extractArrayNode(JsonNode root) {
@@ -190,9 +253,9 @@ public class RouteEstimationService {
         return null;
     }
 
-    private List<RouteStop> generateVectorPathStops(String origin, String dest, int days) {
+    private List<RouteStop> generateVectorPathStops(String origin, String dest, int days, String mode) {
         List<RouteStop> fallback = new ArrayList<>();
-        List<CityDataService.City> vectorPath = cityDataService.calculateVectorPath(origin, dest, days);
+        List<CityDataService.City> vectorPath = cityDataService.calculateVectorPath(origin, dest, days, mode);
 
         for (int d = 0; d < vectorPath.size(); d++) {
             CityDataService.City info = vectorPath.get(d);

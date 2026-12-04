@@ -229,19 +229,35 @@ public class CarrierService {
             );
 
             double score = scoreAudit.finalScore();
+            String breakdown = scoreAudit.breakdown();
             if (isLocal) {
                 if ("Road".equalsIgnoreCase(c.getMode())) {
-                    score += 40;
+                    score = Math.max(0, Math.min(100, Math.round((score + 40.0) * 100.0) / 100.0));
+                    breakdown += String.format(Locale.US, " + LocalRoadBoost(+40.00) = %.2f/100", score);
                 } else if ("Air".equalsIgnoreCase(c.getMode()) || "Rail".equalsIgnoreCase(c.getMode())) {
-                    score -= 50;
+                    score = Math.max(0, Math.min(100, Math.round((score - 50.0) * 100.0) / 100.0));
+                    breakdown += String.format(Locale.US, " + MetroLongHaulPenalty(-50.00) = %.2f/100", score);
                 }
             }
 
             score = Math.max(0, Math.min(100, Math.round(score * 100.0) / 100.0));
+            int riskScore = (int) Math.max(0, 100 - score);
+            if (scoreAudit.riskPenalty() == 0.0) {
+                String zeroPenaltyLabel = riskScore <= 30
+                        ? "RiskPenalty(0.00, VRI \u2264 30)"
+                        : "RiskPenalty(0.00, no hazard triggers)";
+                breakdown = breakdown.replace("RiskPenalty(0.00)", zeroPenaltyLabel);
+            } else {
+                breakdown = breakdown.replaceFirst(
+                        "RiskPenalty\\(([\\d.]+)\\)",
+                        "RiskPenalty($1, cargo/weather hazard)"
+                );
+            }
+
             rc.setScore(score);
-            rc.setRiskScore((int) Math.max(0, 100 - score));
+            rc.setRiskScore(riskScore);
             rc.setGrade(ScoringEngine.assignGrade(score));
-            rc.setScoreBreakdown(scoreAudit.breakdown());
+            rc.setScoreBreakdown(breakdown);
 
             boolean coldCompatible = !perishableCargo || (c.isColdChainCapable() && (sim.modeledDays <= 4 || !"Rail".equalsIgnoreCase(c.getMode())));
             rc.setColdChainCompatible(coldCompatible);
@@ -366,19 +382,19 @@ public class CarrierService {
         } else if ("Air".equalsIgnoreCase(c.getMode())) {
             int rawDays = (int) Math.ceil(distKm / 950.0);
             days = Math.max(1, Math.min(4, Math.max(rawDays, Math.min(2, c.getEstimatedDays()))));
-            etaFormula = String.format(Locale.US, "Model Estimate: ceil(%.0f km / 950 km/day air corridor) = %d %s (Simulated)", distKm, days, days == 1 ? "day" : "days");
+            etaFormula = String.format(Locale.US, "Model Estimate: ceil(%.1f km / 950 km/day air corridor) = %d %s (Simulated)", distKm, days, days == 1 ? "day" : "days");
         } else if ("Rail".equalsIgnoreCase(c.getMode())) {
             int yardDays = c.getEstimatedDays() >= 7 ? 3 : 2;
             days = Math.max(2, (int) Math.round(distKm / 340.0) + yardDays);
-            etaFormula = String.format(Locale.US, "Model Estimate: round(%.0f km / 340 km/day rail) + %dd yard turnaround = %d days (Simulated)", distKm, yardDays, days);
+            etaFormula = String.format(Locale.US, "Model Estimate: round(%.1f km / 340 km/day rail) + %dd yard turnaround = %d days (Simulated)", distKm, yardDays, days);
         } else if ("Multi".equalsIgnoreCase(c.getMode())) {
             days = Math.max(1, (int) Math.round(distKm / 390.0) + 1);
-            etaFormula = String.format(Locale.US, "Model Estimate: round(%.0f km / 390 km/day multimodal) + 1d hub transfer = %d %s (Simulated)", distKm, days, days == 1 ? "day" : "days");
+            etaFormula = String.format(Locale.US, "Model Estimate: round(%.1f km / 390 km/day multimodal) + 1d hub transfer = %d %s (Simulated)", distKm, days, days == 1 ? "day" : "days");
         } else {
             double speed = c.getEstimatedDays() <= 3 ? 475.0 : 410.0;
             int buffer = distKm >= 250.0 ? 1 : 0;
             days = Math.max(1, (int) Math.round(distKm / speed) + buffer);
-            etaFormula = String.format(Locale.US, "Model Estimate: round(%.0f km / %.0f km/day road) + %dd dispatch = %d %s (Simulated)", distKm, speed, buffer, days, days == 1 ? "day" : "days");
+            etaFormula = String.format(Locale.US, "Model Estimate: round(%.1f km / %.0f km/day road) + %dd dispatch = %d %s (Simulated)", distKm, speed, buffer, days, days == 1 ? "day" : "days");
         }
 
         double ratePerKm = switch (c.getMode().toLowerCase(Locale.ROOT)) {
@@ -388,12 +404,12 @@ public class CarrierService {
             default -> 0.018;
         };
 
-        double baseRate = c.getCostPerKg();
-        double distanceCharge = distKm * ratePerKm;
-        double subtotal = baseRate + distanceCharge;
+        double baseRate = Math.round(c.getCostPerKg() * 100.0) / 100.0;
+        double distanceCharge = Math.round((distKm * ratePerKm) * 100.0) / 100.0;
+        double subtotal = Math.round((baseRate + distanceCharge) * 100.0) / 100.0;
         double coldMult = (perishable && c.isColdChainCapable()) ? 0.15 : 0.0;
         double fragileMult = fragile ? 0.08 : 0.0;
-        double surcharge = subtotal * (coldMult + fragileMult);
+        double surcharge = Math.round((subtotal * (coldMult + fragileMult)) * 100.0) / 100.0;
         double totalCost = Math.round((subtotal + surcharge) * 100.0) / 100.0;
 
         String surchargeDesc = surcharge > 0
@@ -401,7 +417,7 @@ public class CarrierService {
                 : "";
         String tariffFormula = String.format(
                 Locale.US,
-                "Model Estimate: Base ₹%.2f/kg + (%.0f km × ₹%.3f/km = ₹%.2f)%s = ₹%.2f/kg (Simulated)",
+                "Model Estimate: Base ₹%.2f/kg + (%.1f km × ₹%.3f/km = ₹%.2f)%s = ₹%.2f/kg (Simulated)",
                 baseRate, distKm, ratePerKm, distanceCharge, surchargeDesc, totalCost
         );
 

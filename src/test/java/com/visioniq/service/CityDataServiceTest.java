@@ -103,4 +103,19 @@ class CityDataServiceTest {
         CityDataService.City sectorPin = cityDataService.resolveStrictLocation("Sector 16 (160015)", "destination");
         assertEquals("160015", sectorPin.pincode());
     }
+
+    @Test
+    @DisplayName("Air transit hub candidate selection and vector failover must exclude non-airport towns like Haridwar and Susner")
+    void testAirModeExcludesNonAirportTowns() {
+        List<CityDataService.City> airCandidates = cityDataService.findCandidateHubs("110001", "248001", 6, "Air");
+        assertTrue(airCandidates.stream().noneMatch(c -> c.city().equalsIgnoreCase("Haridwar")),
+                "Non-airport town Haridwar must not be selected for Air corridor: " + airCandidates);
+
+        List<CityDataService.City> airVector = cityDataService.calculateVectorPath("110001", "560001", 3, "Air");
+        for (int i = 1; i < airVector.size() - 1; i++) {
+            CityDataService.City stop = airVector.get(i);
+            assertTrue(cityDataService.isHubEligibleForMode(stop, "Air"),
+                    "Intermediate Air stop must be a commercial airport hub, got: " + stop.city());
+        }
+    }
 }

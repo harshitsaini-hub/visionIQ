@@ -60,7 +60,7 @@
         </div>
         <div class="manifest-barcode-strip">
           <div class="barcode-graphic">||||| | |||| ||| |||||| | ||||| || ||||||| ||| |||| |</div>
-          <div class="barcode-caption">PROVENANCE VERIFIED &bull; MODEL-SIMULATED TARIFF &amp; LIVE OPENWEATHER TELEMETRY</div>
+          <div class="barcode-caption" id="printBarcodeCaption">PROVENANCE VERIFIED &bull; MODEL-SIMULATED TARIFF &amp; TELEMETRY</div>
         </div>
       </div>
 
@@ -125,7 +125,7 @@
               <span class="material-symbols-outlined">receipt_long</span>
               Consignment &amp; Formula Audit
             </h2>
-            <span style="font-size: 0.72rem; font-family: var(--font-mono); color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">MODEL-SIMULATED</span>
+            <span class="dossier-sim-badge" style="font-size: 0.72rem; font-family: var(--font-mono); color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">MODEL-SIMULATED</span>
           </div>
 
           <div class="details-list">
@@ -195,7 +195,7 @@
         </div>
         <div class="manifest-watermark-row">
           <span>FINAL YEAR MAJOR PROJECT &bull; MULTI-MODAL LOGISTICS DECISION ENGINE</span>
-          <span>SYSTEM GENERATED &bull; PAGE 1 OF 1</span>
+          <span>SYSTEM GENERATED &bull; AUDITABLE CONSIGNMENT WAYBILL</span>
         </div>
       </div>
 
@@ -332,7 +332,54 @@
       }
 
       renderWaypoints(carrier, origin, dest, carrier ? carrier.mode : 'Road');
+      syncPrintManifestFields(carrier);
     });
+
+    let activeDossierCarrier = null;
+    let activeWaybillRef = null;
+
+    function syncPrintManifestFields(carrierObj) {
+      const carrier = carrierObj || activeDossierCarrier;
+      if (carrierObj) activeDossierCarrier = carrierObj;
+      if (!activeWaybillRef) {
+        activeWaybillRef = 'VIQ-WB-2026-' + Math.floor(100000 + Math.random() * 900000);
+      }
+      const nowStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST';
+
+      const waybillEl = document.getElementById('printWaybillNo');
+      if (waybillEl) waybillEl.textContent = activeWaybillRef;
+
+      const dateEl = document.getElementById('printIssueDateTime');
+      if (dateEl) dateEl.textContent = nowStr;
+
+      const originHubEl = document.getElementById('printOriginHub');
+      const shipOriginEl = document.getElementById('shipOrigin');
+      if (originHubEl && shipOriginEl) originHubEl.textContent = shipOriginEl.textContent;
+
+      const carrierOfficerEl = document.getElementById('printCarrierOfficer');
+      const carrierNameEl = document.getElementById('carrierName');
+      if (carrierOfficerEl && carrierNameEl) {
+        const modeLabel = carrier && carrier.mode ? ` (${carrier.mode})` : '';
+        carrierOfficerEl.textContent = `${carrierNameEl.textContent}${modeLabel} Dispatch Desk`;
+      }
+
+      const destHubEl = document.getElementById('printDestHub');
+      const shipDestEl = document.getElementById('shipDestination');
+      if (destHubEl && shipDestEl) destHubEl.textContent = shipDestEl.textContent;
+
+      const barcodeCaptionEl = document.getElementById('printBarcodeCaption');
+      if (barcodeCaptionEl) {
+        const days = carrier && carrier.timeline && Array.isArray(carrier.timeline.days) ? carrier.timeline.days : [];
+        const hasLiveWeather = days.some(d => d.forecastAvailable && d.source === 'OpenWeather API');
+        const modeBadge = carrier && carrier.mode ? `${carrier.mode.toUpperCase()} CORRIDOR` : 'CORRIDOR';
+        barcodeCaptionEl.textContent = hasLiveWeather
+          ? `PROVENANCE VERIFIED \u2022 ${modeBadge} \u2022 MODEL-SIMULATED TARIFF & LIVE OPENWEATHER TELEMETRY`
+          : `PROVENANCE VERIFIED \u2022 ${modeBadge} \u2022 MODEL-SIMULATED TARIFF & TELEMETRY STATUS LOGGED`;
+      }
+    }
+
+    window.addEventListener('beforeprint', () => syncPrintManifestFields());
 
     function getWeatherEmoji(cond) {
       if (!cond) return '&#9925;';
@@ -346,11 +393,62 @@
       return '&#9925;';
     }
 
+    function normalizeTimelineDaysForEta(rawDays, etaDays, originName, destName) {
+      if (!Array.isArray(rawDays) || rawDays.length === 0) return [];
+      const nEta = Number(etaDays);
+      if (!Number.isFinite(nEta) || nEta <= 0) return rawDays;
+
+      const lastDay = Number(rawDays[rawDays.length - 1]?.day ?? 0);
+      const alreadySynced = Number(rawDays[0]?.day ?? 0) === 0
+        && lastDay === nEta
+        && rawDays.every((d, i) => i === 0 || Number(d.day) > Number(rawDays[i - 1].day));
+      if (alreadySynced) return rawDays;
+
+      const sorted = [...rawDays].sort((a, b) => Number(a.day ?? 0) - Number(b.day ?? 0));
+      const baseDateStr = sorted[0]?.date;
+      const baseDateMs = baseDateStr ? Date.parse(`${baseDateStr}T00:00:00Z`) : NaN;
+      const computeDate = (dayOffset) => {
+        if (!Number.isFinite(baseDateMs)) return '';
+        const dt = new Date(baseDateMs + dayOffset * 86400000);
+        return dt.toISOString().slice(0, 10);
+      };
+
+      const first = { ...sorted[0], day: 0, date: computeDate(0) || sorted[0].date || '' };
+      const lastSrc = sorted[sorted.length - 1];
+      const last = {
+        ...lastSrc,
+        city: lastSrc.city || destName,
+        day: nEta,
+        date: computeDate(nEta) || lastSrc.date || ''
+      };
+
+      const maxMid = Math.max(0, nEta - 1);
+      const mids = sorted.slice(1, Math.max(1, sorted.length - 1)).slice(0, maxMid);
+      const result = [first];
+      let prevDay = 0;
+      mids.forEach((mid, i) => {
+        const remaining = mids.length - i;
+        const maxAllowed = nEta - remaining;
+        const ideal = Math.round(((i + 1) * nEta) / (mids.length + 1));
+        const assignedDay = Math.max(prevDay + 1, Math.min(maxAllowed, ideal));
+        prevDay = assignedDay;
+        result.push({ ...mid, day: assignedDay, date: computeDate(assignedDay) || mid.date || '' });
+      });
+      if (sorted.length >= 2) {
+        result.push(last);
+      }
+      return result;
+    }
+
     function renderWaypoints(carrier, origin, dest, mode) {
       const container = document.getElementById('journeyStopsList');
       const statusEl = document.getElementById('dossierTelemetryStatus');
       const timeline = carrier && carrier.timeline ? carrier.timeline : null;
-      const days = timeline && Array.isArray(timeline.days) ? timeline.days : [];
+      const rawDays = timeline && Array.isArray(timeline.days) ? timeline.days : [];
+      const days = normalizeTimelineDaysForEta(rawDays, carrier ? carrier.estimatedDays : null, origin, dest);
+      if (timeline && days.length > 0) {
+        timeline.days = days;
+      }
 
       if (statusEl) {
         const liveNode = days.find(d => d.forecastAvailable && d.source === 'OpenWeather API');
@@ -438,27 +536,7 @@
     }
 
     function printManifest() {
-      const refNum = 'VIQ-WB-2026-' + Math.floor(100000 + Math.random() * 900000);
-      const nowStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST';
-
-      const waybillEl = document.getElementById('printWaybillNo');
-      if (waybillEl) waybillEl.textContent = refNum;
-
-      const dateEl = document.getElementById('printIssueDateTime');
-      if (dateEl) dateEl.textContent = nowStr;
-
-      const originHubEl = document.getElementById('printOriginHub');
-      const shipOriginEl = document.getElementById('shipOrigin');
-      if (originHubEl && shipOriginEl) originHubEl.textContent = shipOriginEl.textContent;
-
-      const carrierOfficerEl = document.getElementById('printCarrierOfficer');
-      const carrierNameEl = document.getElementById('carrierName');
-      if (carrierOfficerEl && carrierNameEl) carrierOfficerEl.textContent = `${carrierNameEl.textContent} Dispatch Desk`;
-
-      const destHubEl = document.getElementById('printDestHub');
-      const shipDestEl = document.getElementById('shipDestination');
-      if (destHubEl && shipDestEl) destHubEl.textContent = shipDestEl.textContent;
-
+      syncPrintManifestFields();
       window.print();
     }
   </script>

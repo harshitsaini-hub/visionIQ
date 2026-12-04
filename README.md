@@ -6,7 +6,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4.4-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![GroqCloud](https://img.shields.io/badge/GroqCloud_LPU-Hybrid_AI-F55036?style=for-the-badge)](https://console.groq.com/)
 [![OpenWeather](https://img.shields.io/badge/OpenWeather-5--Day_Forecast-EB6E4B?style=for-the-badge)](https://openweathermap.org/forecast5)
-[![Status](https://img.shields.io/badge/Tests-30%2F30_Passing-brightgreen?style=for-the-badge)](https://github.com/harshitsaini-hub/visionIQ)
+[![Status](https://img.shields.io/badge/Tests-36%2F36_Passing-brightgreen?style=for-the-badge)](https://github.com/harshitsaini-hub/visionIQ)
 
 ---
 
@@ -102,7 +102,7 @@ $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{
 - **Weather Feed:** OpenWeatherMap REST API v2.5 (`weather` & 5-day `forecast`)
 - **Database:** H2 In-Memory Database (`jdbc:h2:mem:visioniqdb`)
 - **Frontend:** HTML5, CSS3 (Grid/Flexbox/`@media print`), Vanilla JavaScript
-- **Testing:** JUnit 5, Mockito, Spring MockMvc (`30/30` automated tests across `9` test classes)
+- **Testing:** JUnit 5, Mockito, Spring MockMvc (`36/36` automated tests across `10` test classes)
 
 ---
 
@@ -126,7 +126,7 @@ $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{
    VISIONIQ_FAIL_FAST=true
    ```
 
-2. **Run Automated Tests (`30/30` JUnit 5 / MockMvc):**
+2. **Run Automated Tests (`36/36` JUnit 5 / MockMvc):**
    ```powershell
    .\mvnw.cmd clean test
    ```

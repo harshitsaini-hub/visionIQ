@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -91,6 +94,40 @@ class ScoringEngineTest {
         double rainyScore = ScoringEngine.calculateScoreWithTimeline(roadCarrier, "General", "BALANCED", false, false, badWeatherTimeline);
 
         assertTrue(clearScore > rainyScore, "Score with rain penalty should be lower than clear weather score");
+    }
+
+    @Test
+    @DisplayName("Weighted scoring breakdown terms must sum directly to the final score at a glance")
+    void testWeightedBreakdownDirectlySumsToFinalScore() {
+        Pattern p = Pattern.compile(
+                "Cost\\(\\d+%\\):\\s*([\\d.]+)\\s*\\+\\s*Speed\\(\\d+%\\):\\s*([\\d.]+)\\s*\\+\\s*Reliability\\(20%\\):\\s*([\\d.]+)\\s*\\+\\s*Mode\\(20%\\):\\s*([\\d.]+)\\s*-\\s*RiskPenalty\\(([\\d.]+)\\)\\s*=\\s*([\\d.]+)/100"
+        );
+        for (String priority : List.of("FASTEST", "BALANCED", "CHEAPEST")) {
+            ScoringEngine.ScoreAuditResult result = ScoringEngine.evaluateWithBreakdown(
+                    airCarrier,
+                    167.23,
+                    2,
+                    priority,
+                    true,
+                    false,
+                    List.of(),
+                    85.40,
+                    3.2,
+                    Map.of("Air", 85, "Road", 75, "Rail", 55)
+            );
+            Matcher m = p.matcher(result.breakdown());
+            assertTrue(m.find(), "Unexpected breakdown format for " + priority + ": " + result.breakdown());
+            double c = Double.parseDouble(m.group(1));
+            double s = Double.parseDouble(m.group(2));
+            double r = Double.parseDouble(m.group(3));
+            double mod = Double.parseDouble(m.group(4));
+            double risk = Double.parseDouble(m.group(5));
+            double total = Double.parseDouble(m.group(6));
+
+            double summed = Math.round((c + s + r + mod - risk) * 100.0) / 100.0;
+            assertEquals(total, summed, 0.001, "Displayed weighted terms must sum to total in: " + result.breakdown());
+            assertEquals(result.finalScore(), total, 0.001);
+        }
     }
 }
 

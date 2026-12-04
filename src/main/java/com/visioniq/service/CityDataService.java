@@ -362,9 +362,45 @@ public class CityDataService {
         return c * earthRadiusKm;
     }
 
+    private static final Set<String> MAJOR_AIRPORT_HUBS = Set.of(
+            "delhi", "mumbai", "bengaluru", "chennai", "hyderabad", "kolkata",
+            "ahmedabad", "pune", "jaipur", "lucknow", "kochi", "guwahati",
+            "chandigarh", "bhopal", "indore", "nagpur", "patna", "bhubaneswar",
+            "visakhapatnam", "coimbatore", "surat", "vadodara", "varanasi",
+            "ranchi", "raipur", "amritsar", "srinagar", "jammu", "dehradun",
+            "madurai", "tiruchirappalli", "mangaluru", "trivandrum", "kozhikode",
+            "vijayawada", "tirupati", "udaipur", "jodhpur", "rajkot", "agra",
+            "kanpur", "prayagraj", "gorakhpur", "gwalior", "jabalpur", "nashik",
+            "chhatrapati sambhajinagar", "panaji", "siliguri", "imphal",
+            "agartala", "hubballi", "belagavi", "gaya", "bilaspur", "mysuru"
+    );
+
+    private static final Set<String> NON_TRUNK_RAIL_TOWNS = Set.of(
+            "susner", "shimla", "shillong", "aizawl", "kohima", "gangtok", "itanagar"
+    );
+
     private record CorridorCandidate(City city, double proj, double deviationKm) {}
 
+    public boolean isHubEligibleForMode(City c, String mode) {
+        if (c == null || c.city() == null) return false;
+        String cityLower = c.city().toLowerCase(Locale.ROOT);
+        if (mode == null || mode.isBlank()) return true;
+        String m = mode.trim().toLowerCase(Locale.ROOT);
+        if ("air".equals(m)) {
+            return MAJOR_AIRPORT_HUBS.contains(cityLower);
+        }
+        if ("rail".equals(m)) {
+            return !NON_TRUNK_RAIL_TOWNS.contains(cityLower);
+        }
+        // Road & Multimodal: avoid small micro-town anomalies in intermediate hub picks
+        return !"susner".equals(cityLower);
+    }
+
     public List<City> findCandidateHubs(String originPincode, String destPincode, int maxCandidates) {
+        return findCandidateHubs(originPincode, destPincode, maxCandidates, "Road");
+    }
+
+    public List<City> findCandidateHubs(String originPincode, String destPincode, int maxCandidates, String mode) {
         City origin = findByPincode(originPincode);
         City dest = findByPincode(destPincode);
 
@@ -390,12 +426,12 @@ public class CityDataService {
 
         double maxDevKm = Math.max(130.0, totalDistKm * 0.28);
         List<CorridorCandidate> corridor = collectCorridorCandidates(
-                minLat, maxLat, minLng, maxLng, exclude, startLat, startLng, deltaLat, deltaLng, lineLenSq, maxDevKm);
+                minLat, maxLat, minLng, maxLng, exclude, startLat, startLng, deltaLat, deltaLng, lineLenSq, maxDevKm, mode);
 
         if (corridor.size() < Math.min(2, maxCandidates)) {
             corridor = collectCorridorCandidates(
                     minLat - 0.8, maxLat + 0.8, minLng - 0.8, maxLng + 0.8, exclude,
-                    startLat, startLng, deltaLat, deltaLng, lineLenSq, Math.max(220.0, totalDistKm * 0.45));
+                    startLat, startLng, deltaLat, deltaLng, lineLenSq, Math.max(220.0, totalDistKm * 0.45), mode);
         }
 
         corridor.sort(Comparator.comparingDouble(CorridorCandidate::proj));
@@ -435,10 +471,11 @@ public class CityDataService {
 
     private List<CorridorCandidate> collectCorridorCandidates(
             double minLat, double maxLat, double minLng, double maxLng, Set<String> exclude,
-            double startLat, double startLng, double deltaLat, double deltaLng, double lineLenSq, double maxDevKm) {
+            double startLat, double startLng, double deltaLat, double deltaLng, double lineLenSq, double maxDevKm, String mode) {
         List<CorridorCandidate> corridor = new ArrayList<>();
         for (City c : corridorHubs) {
             if (exclude.contains(c.city().toLowerCase(Locale.ROOT))) continue;
+            if (!isHubEligibleForMode(c, mode)) continue;
             if (c.lat() < minLat || c.lat() > maxLat || c.lng() < minLng || c.lng() > maxLng) continue;
 
             double proj = lineLenSq == 0 ? 0.5
@@ -457,6 +494,10 @@ public class CityDataService {
     }
 
     public List<City> calculateVectorPath(String originPincode, String destPincode, int totalDays) {
+        return calculateVectorPath(originPincode, destPincode, totalDays, "Road");
+    }
+
+    public List<City> calculateVectorPath(String originPincode, String destPincode, int totalDays, String mode) {
         List<City> path = new ArrayList<>();
         City originCity = findByPincode(originPincode);
         City destCity = findByPincode(destPincode);
@@ -502,6 +543,7 @@ public class CityDataService {
 
             for (City candidate : corridorHubs) {
                 if (chosenCities.contains(candidate.city().toLowerCase(Locale.ROOT))) continue;
+                if (!isHubEligibleForMode(candidate, mode)) continue;
 
                 double distToTarget = calculateDistance(targetPoint, candidate);
                 if (distToTarget < fallbackDist) {

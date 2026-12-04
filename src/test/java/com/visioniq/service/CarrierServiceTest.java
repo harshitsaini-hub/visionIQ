@@ -10,6 +10,8 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -145,5 +147,53 @@ class CarrierServiceTest {
         assertFalse(railResult.isColdChainCompatible());
         assertNotNull(railResult.getComplianceWarning());
         assertTrue(railResult.getComplianceWarning().contains("SPOILAGE RISK"));
+    }
+
+    @Test
+    @DisplayName("Tariff derivation formula must match exact 0.1 km precision and paisa-accurate summation")
+    void testTariffFormulaExactPrecision() {
+        List<RankedCarrier> ranked = carrierService.getRankedCarriers(
+                "110001", "533001", "Electronics", "FASTEST", true, false
+        );
+        RankedCarrier top = ranked.get(0);
+        Pattern pattern = Pattern.compile(
+                "Base ₹([\\d.]+)/kg \\+ \\(([\\d.]+) km × ₹([\\d.]+)/km = ₹([\\d.]+)\\)(?: \\+ ₹([\\d.]+) handling surcharge)? = ₹([\\d.]+)/kg"
+        );
+        Matcher m = pattern.matcher(top.getTariffFormula());
+        assertTrue(m.find(), "Unexpected tariff formula format: " + top.getTariffFormula());
+
+        double base = Double.parseDouble(m.group(1));
+        double distDisplayed = Double.parseDouble(m.group(2));
+        double rate = Double.parseDouble(m.group(3));
+        double distCharge = Double.parseDouble(m.group(4));
+        double surcharge = m.group(5) != null ? Double.parseDouble(m.group(5)) : 0.0;
+        double total = Double.parseDouble(m.group(6));
+
+        assertEquals(top.getCorridorDistanceKm(), distDisplayed, 0.01);
+        assertEquals(Math.round(distDisplayed * rate * 100.0) / 100.0, distCharge, 0.001);
+        assertEquals(Math.round((base + distCharge + surcharge) * 100.0) / 100.0, total, 0.001);
+        assertEquals(top.getCostPerKg(), total, 0.001);
+    }
+
+    @Test
+    @DisplayName("RiskPenalty string explicitly states cutoff or active hazard reason in provenance")
+    void testRiskPenaltyProvenanceLabel() {
+        List<RankedCarrier> airSafe = carrierService.getRankedCarriers(
+                "110001", "400001", "Electronics", "FASTEST", false, false
+        );
+        RankedCarrier topAir = airSafe.get(0);
+        assertTrue(topAir.getScoreBreakdown().contains("RiskPenalty(0.00, VRI \u2264 30)")
+                        || topAir.getScoreBreakdown().contains("RiskPenalty(0.00, no hazard triggers)"),
+                "Zero risk penalty should explain threshold/no-hazard reason: " + topAir.getScoreBreakdown());
+
+        List<RankedCarrier> fragileRun = carrierService.getRankedCarriers(
+                "110001", "400001", "Electronics", "BALANCED", true, false
+        );
+        RankedCarrier fragileRoad = fragileRun.stream()
+                .filter(c -> "Road".equalsIgnoreCase(c.getMode()))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(fragileRoad.getScoreBreakdown().contains("cargo/weather hazard"),
+                "Non-zero risk penalty should state active hazard: " + fragileRoad.getScoreBreakdown());
     }
 }

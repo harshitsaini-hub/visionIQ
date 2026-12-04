@@ -114,23 +114,29 @@ public class ScoringEngine {
             speedWeight = 0.1;
         }
 
-        double rawScore = (costScore * costWeight)
-                + (speedScore * speedWeight)
-                + (reliabilityScore * reliabilityWeight)
-                + (modeScore * modeWeight)
-                - riskPenalty;
+        double weightedCost = Math.round((costScore * costWeight) * 100.0) / 100.0;
+        double weightedSpeed = Math.round((speedScore * speedWeight) * 100.0) / 100.0;
+        double weightedReliability = Math.round((reliabilityScore * reliabilityWeight) * 100.0) / 100.0;
+        double weightedMode = Math.round((modeScore * modeWeight) * 100.0) / 100.0;
+        double weightedRisk = Math.round(riskPenalty * 100.0) / 100.0;
 
-        double finalScore = Math.max(0, Math.min(100, Math.round(rawScore * 100.0) / 100.0));
+        double rawScore = Math.round((weightedCost + weightedSpeed + weightedReliability + weightedMode - weightedRisk) * 100.0) / 100.0;
+        double finalScore = Math.max(0.0, Math.min(100.0, rawScore));
+
+        String clampedNote = (rawScore < 0.0 || rawScore > 100.0)
+                ? String.format(Locale.US, " (clamped from %.2f)", rawScore)
+                : "";
 
         String breakdown = String.format(
                 Locale.US,
-                "Cost(%.0f%%): %.1f + Speed(%.0f%%): %.1f + Reliability(20%%): %.1f + Mode(20%%): %.1f - RiskPenalty(%.1f) = %.1f/100",
-                costWeight * 100, costScore,
-                speedWeight * 100, speedScore,
-                reliabilityScore,
-                modeScore,
-                riskPenalty,
-                finalScore
+                "Cost(%.0f%%): %.2f + Speed(%.0f%%): %.2f + Reliability(20%%): %.2f + Mode(20%%): %.2f - RiskPenalty(%.2f) = %.2f/100%s",
+                costWeight * 100, weightedCost,
+                speedWeight * 100, weightedSpeed,
+                weightedReliability,
+                weightedMode,
+                weightedRisk,
+                finalScore,
+                clampedNote
         );
 
         return new ScoreAuditResult(finalScore, costScore, speedScore, reliabilityScore, modeScore, riskPenalty, breakdown);

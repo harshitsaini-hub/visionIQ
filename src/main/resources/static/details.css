@@ -73,6 +73,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
   padding: 0.4rem 0;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -84,12 +85,25 @@
 .details-item-label {
   font-size: 0.825rem;
   color: var(--color-slate-500);
+  flex-shrink: 0;
 }
 
 .details-item-val {
   font-size: 0.925rem;
   font-weight: 600;
   color: var(--color-slate-900);
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.details-card,
+#formulaAuditBox,
+#carrierAiReason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .highlight-cyan {
@@ -152,7 +166,10 @@
   color: var(--color-slate-900);
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .journey-stop-meta {
@@ -396,12 +413,22 @@
     box-shadow: none !important;
     page-break-inside: avoid;
     break-inside: avoid;
+    min-width: 0 !important;
   }
 
   .details-card-header {
     margin-bottom: 0.4rem !important;
     padding-bottom: 0.3rem !important;
     border-bottom: 1px solid #E2E8F0 !important;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .dossier-sim-badge,
+  .carrier-grade-badge {
+    border: 1px solid #94A3B8 !important;
+    padding: 0.08rem 0.35rem !important;
+    font-size: 6.8pt !important;
   }
 
   .details-card-title {
@@ -417,21 +444,33 @@
     padding: 0.15rem 0 !important;
     border-bottom: 1px dotted #E2E8F0 !important;
     font-size: 8pt !important;
+    gap: 0.5rem !important;
   }
 
   .details-item-val {
     font-weight: 700 !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
   }
 
-  /* Compact Journey Waypoints for Print */
+  #formulaAuditBox,
+  #carrierAiReason {
+    font-size: 6.8pt !important;
+    line-height: 1.38 !important;
+    padding: 0.35rem 0.45rem !important;
+    border: 1px solid #CBD5E1 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
+  /* Compact Journey Waypoints for Print (allow page breaks between stops without clipping) */
   .journey-timeline-card {
     border: 1px solid #CBD5E1 !important;
     border-radius: 4px !important;
     padding: 0.65rem 0.85rem !important;
     margin-bottom: 0.65rem !important;
     box-shadow: none !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
   }
 
   .journey-stops-list {
