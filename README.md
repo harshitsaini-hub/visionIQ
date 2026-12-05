@@ -12,9 +12,9 @@
 
 ## Executive Summary
 
-**visionIQ** is a multi-modal domestic freight decision-support platform built on **Spring Boot 3.4.4**, **Java 17+** (verified on **Oracle JDK 24** and **Temurin JRE 21**), embedded **H2 SQL**, **OpenWeatherMap v2.5 telemetry**, and **GroqCloud LPU inference** (`openai/gpt-oss-20b` primary with `qwen/qwen3.8-27b` / `openai/gpt-oss-120b` auto-retries, optional Gemini fallback, and a zero-latency deterministic vector failover).
+**visionIQ** is a multi-modal Indian domestic freight decision-support platform built on **Spring Boot 3.4.4**, **Java 17+** (verified on **Oracle JDK 24** and **Temurin JRE 21**), an embedded **H2 SQL** registry (`19,238` Indian PIN codes + `23` freight carriers), **OpenWeatherMap v2.5** telemetry, and **GroqCloud LPU** inference (`openai/gpt-oss-20b` primary with `qwen/qwen3.8-27b` / `openai/gpt-oss-120b` auto-retries, optional Gemini fallback, and a zero-latency deterministic vector failover).
 
-Rather than letting an unconstrained LLM guess Indian geography or invent carrier rates, visionIQ restricts deterministic engineering rules to Java mathematical services while bounding AI reasoning strictly to semantic cargo classification, corridor sequencing over pre-filtered hubs, and natural-language weather risk advisories.
+Rather than letting an unconstrained LLM guess Indian geography or invent carrier rates, visionIQ isolates all numerical calculations, hub validation, and tariff modeling inside deterministic Java services while bounding AI reasoning strictly to semantic cargo classification, mode-realistic corridor sequencing over pre-filtered hubs, and natural-language weather risk advisories.
 
 ---
 
@@ -22,22 +22,25 @@ Rather than letting an unconstrained LLM guess Indian geography or invent carrie
 
 ```
                        [ Client Browser / REST Call ]
+                         (Smooth Real-Time Prefix UI)
+                                     │
+                 GET /api/locations/search?q=Bho (or 462*)
+                 POST /api/route/analyze
                                      │
                                      ▼
-                    [ Spring Boot 3.4 RouteController ]
-                                     │
+                    [ Spring Boot 3.4 REST Controllers ]
                  Strict Two-Tier Input Validation Gate
-            (Regex + 103 Hubs + State/Region Ambiguity 422 / 400)
+          (Regex + 19,238 PIN DB + State/Region Ambiguity 422 / 400)
                                      │
                       ┌──────────────┴──────────────┐
                       ▼                             ▼
-       [ Haversine Spatial Funnel ]        [ 37-Rule CategoryResolver ]
+       [ Mode-Aware Haversine Funnel ]     [ 37-Rule CategoryResolver ]
       (103 Hubs → ≤6 Corridor Nodes)      (Unmapped Text → GroqCloud AI)
                       │                             │
                       └──────────────┬──────────────┘
                                      ▼
                 [ RouteEstimationService (ConcurrentHashMap) ]
-                 (GroqCloud LPU Sequencer ⇄ Haversine Vector Failover)
+       (Mode-Constrained Groq Sequencer ⇄ Vector Failover + ETA Day Sync)
                                      │
                       ┌──────────────┴──────────────┐
                       ▼                             ▼
@@ -47,10 +50,10 @@ Rather than letting an unconstrained LLM guess Indian geography or invent carrie
                       └──────────────┬──────────────┘
                                      ▼
                      [ Multi-Criteria ScoringEngine ]
-       (Weighted Cost/Speed/Reliability/Suitability − RiskPenalty → Grade A–F)
+         (Weighted Sum − Hazard RiskPenalty → Risk Index & Grade A–F)
                                      │
                                      ▼
-           [ Provenance-Tagged Results UI & A4 Print Waybill Manifest ]
+           [ Dossier Audit UI & Synced A4 Print Waybill Manifest ]
              (Carriage by Road Act 2007 & CGST Rule 138 e-Way Bill)
 ```
 
@@ -59,39 +62,41 @@ Rather than letting an unconstrained LLM guess Indian geography or invent carrie
 | System Component | Technology | Responsibility |
 | :--- | :--- | :--- |
 | **API & Validation Gate** | Java 17+, Spring Boot 3.4.4, Jakarta Validation | Strict regex + two-tier location validation (`400` / `422`), OpenAPI docs, `GlobalExceptionHandler` |
-| **Spatial & Location Registry** | H2 `locations` Table (`19,238` Indian PINs, `35` States/UTs) + Java Haversine Funnel | Real-time `/api/locations/search` prefix search (`B` → `Bh` → `Bho`, `462*`) + `103` corridor transit hubs (`<= 6` nodes) |
-| **Carrier Registry & Simulation** | H2 In-Memory SQL (`2.3.232`), JPA/Hibernate | `23` active seeded carriers (`Road: 14`, `Multi: 4`, `Air: 3`, `Rail: 2`; `7` cold-chain operators) + explicit tariff/ETA formulas |
-| **Meteorological Telemetry** | OpenWeatherMap REST v2.5 (`units=metric`) | Deduplicated per `(pincode, day)` up to 5 days ahead with explicit IST fetch timestamps & honest offline states |
-| **Cognitive Reasoning** | GroqCloud LPU (`openai/gpt-oss-20b` + fallbacks; optional Gemini failover) | Unmapped freeform cargo resolution, corridor stop sequencing, and weather risk trade-off insights |
-| **UI & Statutory Manifest** | HTML5 / CSS3 (`@media print`) / Vanilla ES6 | Provenance badges (`OpenWeather API` vs `Model-Simulated`), mode filters (`Air/Rail/Road/Multi`), A4 printable waybill |
+| **All-India Location Registry** | H2 `locations` Table (`19,238` unique PINs, `35` States/UTs) via `locations.tsv.gz` | Indexed `/api/locations/search` prefix lookup (`B` → `Bh` → `Bho`, `462*`), `/resolve`, `/stats`, plus `103` major freight corridor hubs |
+| **Carrier Registry & Simulation** | H2 In-Memory SQL (`2.3.232`), JPA/Hibernate | `23` active seeded carriers (`Road: 14`, `Multi: 4`, `Air: 3`, `Rail: 2`; `7` cold-chain operators) + paisa-exact tariff/ETA formulas |
+| **Meteorological Telemetry** | OpenWeatherMap REST v2.5 (`units=metric`) | Deduplicated per `(pincode, day)` up to `5` days ahead with explicit IST fetch timestamps & honest offline states |
+| **Cognitive Reasoning** | GroqCloud LPU (`openai/gpt-oss-20b` + active fallbacks; optional Gemini failover) | Unmapped freeform cargo resolution, mode-realistic corridor sequencing, and weather risk trade-off insights |
+| **UI & Statutory Manifest** | HTML5 / CSS3 (`@media print`) / Vanilla ES6 | Smooth prefix dropdown (`↑↓` / `Enter` / highlight), `OpenWeather API` vs `Model-Simulated` badges, mode filters (`Air/Rail/Road/Multi`), A4 print waybill (`beforeprint` synced) |
 
 ---
 
 ## Core Engineering Capabilities
 
-### 1. Pre-Flight Location Validation Gate
-- Validates both `origin` and `destination` client-side (`shipment.html`) and server-side (`CityDataService.validateRouteEndpoints`) before triggering weather or AI APIs.
-- Rejects malformed syntax and unknown locations (`HTTP 400 BAD_REQUEST`, `14.6 ms` benchmark mean) and blocks state/region-only ambiguity (`Uttarakhand`, `NCR`, `North India`) with actionable hub suggestion chips (`HTTP 422 UNPROCESSABLE_ENTITY`).
+### 1. All-India Location Database & Smooth Real-Time Autocomplete
+- **Startup Batch Seeding (`LocationDatabaseInitializer`):** Loads [`locations.tsv.gz`](src/main/resources/locations.tsv.gz) (`19,238` GeoNames-derived Indian PIN codes across `35` States/UTs merged with the `103` major hubs in `cities.json`) into the indexed H2 `locations` SQL table using 1,000-row JDBC batch inserts in `< 1 s`.
+- **Progressive Strict Prefix UI (`shipment.html` / `shipment.css`):** Filters dynamically on every keystroke (`B` → `Bh` → `Bho` or PIN prefixes like `462`) via `/api/locations/search` with major hubs ranked ahead of district GPOs and local sub-offices, GPU-composited fade/slide transitions, JS prefix cache (`AbortController`), matched-prefix highlights, and full keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`).
+- **Pre-Flight Location Validation Gate:** Validates `origin` and `destination` against `RouteRequest` patterns, `/api/locations/resolve`, and `CityDataService.validateRouteEndpoints` — rejecting malformed syntax or unknown locations (`HTTP 400`) and blocking broad states/regions (`Uttarakhand`, `NCR`) with clickable hub chips (`HTTP 422`).
 
-### 2. Bounded Spatial Funnel & Monotonic Failover
-- **Phase 1 (Mathematical Funnel):** `CityDataService.findCandidateHubs()` projects hubs inside a padded spatial bounding box and samples `<= 6` intermediate candidates aligned along the origin-destination chord (skipping `< 40 km`; `< 45 km` metro dispatch short-circuit in `RouteEstimationService`).
-- **Phase 2 (Corridor Sequencing + Failover):** `RouteEstimationService` prompts GroqCloud with only those pre-validated corridor hubs and caches outcomes by `(origin, dest, mode, estimatedDays)`. Any JSON parse or API outage transparently fails over to `calculateVectorPath()` (`Deterministic Vector Projection`).
+### 2. Mode-Realistic Corridor Funnel & ETA Timeline Sync
+- **Mode-Aware Spatial Funnel (`CityDataService`):** Filters intermediate corridor candidates (`<= 6` nodes) from the `103` freight hubs (`< 40 km` skipped; `< 45 km` metro short-circuit in `RouteEstimationService`). Under `Air`, both candidate hubs and deterministic `calculateVectorPath` failover exclude non-airport towns (e.g., Haridwar, Susner, Mathura), restricting intermediate transshipment solely to operational commercial/cargo airports (`MAJOR_AIRPORT_HUBS`).
+- **Mode-Constrained Sequencing & ETA Compression (`RouteEstimationService`):** GroqCloud corridor prompts enforce airport-only stops for `Air`, major railway junctions/DFC/CONCOR nodes for `Rail`, and NH freight corridors for `Road`/`Multi`, paired with a post-parse Java intermediate airport check and `normalizeStopsToEta()` so every carrier timeline compresses strictly onto `Day 0` through `estimatedDays` (`Day N`) with aligned forecast dates.
 
-### 3. Cold-Chain Domain Realism & Provenance UI
-- Every metric exposes explicit provenance badges (`OpenWeather API` with IST fetch timestamp vs. `Model-Simulated Tariff & ETA`) and audit formulas in `details.html`.
+### 3. Cold-Chain Domain Realism & Provenance Audit Trail
+- Every metric exposes explicit provenance badges (`OpenWeather API` with IST fetch timestamp vs. `Model-Simulated Tariff & ETA`) across `results.html` and `details.html`.
+- `CarrierService.simulateCarrierMetrics()` formats corridor distances to exact `0.1 km` precision (`%.1f km`) and rounds each tariff component cleanly at `₹0.01` so `Base + DistanceCharge + HandlingSurcharge` equals the displayed simulated tariff without any rounding drift.
 - Under `FASTEST` priority with perishable cargo, non-refrigerated carriers and `Rail` transits exceeding `3` days (`>72h`) are excluded with explicit filter banners; under `BALANCED`/`CHEAPEST`, unrefrigerated or `>4`-day rail options carry a `COLD-CHAIN SPOILAGE RISK` alert.
 
-### 4. Multi-Criteria Scoring Engine
-`ScoringEngine.evaluateWithBreakdown()` scores each carrier on a bounded `0–100` scale (and derives `Risk Index = 100 - Score` plus letter grades `A+` through `F`):
+### 4. Multi-Criteria Scoring Engine & Transparent `RiskPenalty`
+`ScoringEngine.evaluateWithBreakdown()` scores each carrier on a bounded `0–100` scale (and derives `Vulnerability Risk Index = 100 - Score` plus letter grades `A` [`>=80`], `B` [`>=65`], `C` [`>=50`], `D` [`>=35`], `F` [`<35`]):
 
 $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{speed}} + 0.20\,R + 0.20\,M - P_{\text{risk}}\big)\Big)$$
 
 - **Priority Weights $(w_c, w_s)$:** `BALANCED` = `(0.30, 0.30)`, `FASTEST` = `(0.10, 0.50)`, `CHEAPEST` = `(0.50, 0.10)`.
-- **Reliability & Mode Suitability:** `0.20` seeded reliability score + `0.20` cargo-mode suitability score from `CategoryResolver` (`37` deterministic entries) / AI fallback.
-- **Risk Penalty ($P_{\text{risk}}$):** Incorporates corridor precipitation/storm intensity, extreme heat (`>35°C`), fragility/road vibration penalties, and cold-chain deficit penalties.
+- **Auditable Weighted Summation:** Formula derivations show exact `0.01`-rounded weighted contributions directly (`Cost(10%): wC + Speed(50%): wS + Reliability(20%): wR + Mode(20%): wM - RiskPenalty(...) = Score/100`) so every term sums directly at a glance.
+- **Self-Explanatory `RiskPenalty` Provenance:** Hazard deductions apply for fragile non-Air vibration, perishable transit delays/cold-chain deficits, and live corridor weather hazards (`rain`/`storm`/`>35°C`). When `RiskPenalty = 0.00`, `CarrierService` explicitly explains why alongside the carrier's Vulnerability Risk Index (`RiskPenalty(0.00, VRI ≤ 30)` or `RiskPenalty(0.00, no hazard triggers)`).
 
-### 5. Printable Consignment Manifest
-- `details.html` formats a `@media print` high-contrast A4 consignment waybill and declaration referencing Section 9 of the **Carriage by Road Act 2007** and **CGST Rules 2017 — Rule 138 (e-Way Bill)** alongside carrier portal links and explicit formula breakdowns.
+### 5. Synced Printable Consignment Waybill / PDF Export
+- `details.html` + `details.css` synchronize waybill reference IDs, IST timestamps, selected carrier + transport mode dispatch desk, dynamic telemetry status (`#printBarcodeCaption`), exact `Day 0`–`Day N` normalized waypoints (`normalizeTimelineDaysForEta`), and wrapping-safe `@media print` A4 rules on initial render, `beforeprint` (`Ctrl+P`), and 1-click PDF export pursuant to Section 9 of the **Carriage by Road Act 2007** and **CGST Rules 2017 — Rule 138 (e-Way Bill)**.
 
 ---
 
@@ -100,8 +105,8 @@ $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{
 - **Backend:** Java 17 bytecode (verified on Oracle JDK 24.0.2 & Eclipse Temurin 21), Spring Boot 3.4.4, Spring Data JPA, Hibernate 6.6, SpringDoc OpenAPI 2.5.0
 - **AI Inference:** GroqCloud OpenAI-compatible LPU API (`openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`), optional Google Gemini fallback (`gemini-3.5-flash-lite`)
 - **Weather Feed:** OpenWeatherMap REST API v2.5 (`weather` & 5-day `forecast`)
-- **Database:** H2 In-Memory Database (`jdbc:h2:mem:visioniqdb`)
-- **Frontend:** HTML5, CSS3 (Grid/Flexbox/`@media print`), Vanilla JavaScript
+- **Database:** H2 In-Memory Database (`jdbc:h2:mem:visioniqdb`) with `locations` (`19,238` rows) & `carriers` (`23` rows)
+- **Frontend:** HTML5, CSS3 (Grid/Flexbox/GPU Transitions/`@media print`), Vanilla JavaScript
 - **Testing:** JUnit 5, Mockito, Spring MockMvc (`36/36` automated tests across `10` test classes)
 
 ---
@@ -131,14 +136,15 @@ $$\text{Score} = \max\Big(0, \min\big(100,\; w_c S_{\text{cost}} + w_s S_{\text{
    .\mvnw.cmd clean test
    ```
 
-3. **Start the Application:**
+3. **Start the Application (Spring Boot reads `.env` automatically via `spring.config.import`):**
    ```powershell
-   .\start.ps1
+   .\mvnw.cmd spring-boot:run
    ```
-   *(Or run `.\mvnw.cmd spring-boot:run` after exporting environment variables.)*
+   *(If you keep an optional local `start.ps1` launcher, it is gitignored.)*
 
 4. **Endpoints & Consoles:**
    - **Web Platform:** [http://localhost:8080](http://localhost:8080)
+   - **Route Search UI:** [http://localhost:8080/shipment.html](http://localhost:8080/shipment.html)
    - **Swagger / OpenAPI UI:** [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
    - **H2 Database Console:** [http://localhost:8080/h2-console](http://localhost:8080/h2-console) (`jdbc:h2:mem:visioniqdb`, User `sa`, empty password)
    - **Health Check:** [http://localhost:8080/ping](http://localhost:8080/ping)
@@ -154,7 +160,16 @@ docker run -p 8080:8080 --env-file .env visioniq:latest
 
 ## API Reference
 
-### Analyze Route
+### Location Directory Endpoints (`LocationController`)
+- `GET /api/locations/search?q=Bho&limit=50` — Strict starts-with prefix lookup over city/locality names or PIN prefixes (`462`), returning matched items ordered with Major Hubs first plus `totalMatches` and `totalCatalogCount`.
+- `GET /api/locations/resolve?q=533001&field=origin` — Validates and resolves any city name, `Place (PIN)`, or 6-digit PIN code (`200 OK`, `422 AMBIGUOUS_STATE_WARNING`, or `400` format/unknown error).
+- `GET /api/locations/stats` — Returns live catalog totals (`totalLocations`, `majorHubs`, `statesCount`).
+
+### Carrier Administration (`CarrierAdminController`)
+- `GET /api/admin/carriers`, `GET /api/admin/carriers/active`, `GET /api/admin/carriers/{id}`
+- `POST /api/admin/carriers`, `PUT /api/admin/carriers/{id}`, `DELETE /api/admin/carriers/{id}`, `PATCH /api/admin/carriers/{id}/reactivate`
+
+### Analyze Route (`RouteController`)
 `POST /api/route/analyze`
 
 **Request Body:**
@@ -175,10 +190,10 @@ docker run -p 8080:8080 --env-file .env visioniq:latest
 {
   "origin": "462001",
   "originCity": "Bhopal",
-  "originSource": "Deterministic Registry (cities.json 103 Indian hubs)",
+  "originSource": "All-India Location DB (Major Freight Hub)",
   "destination": "110001",
   "destinationCity": "Delhi",
-  "destinationSource": "Deterministic Registry (cities.json 103 Indian hubs)",
+  "destinationSource": "All-India Location DB (Major Freight Hub)",
   "cargoType": "Handmade Rajasthani Blue Pottery",
   "corridorDistanceKm": 595.7,
   "weatherSource": "OpenWeather API",
@@ -194,7 +209,8 @@ docker run -p 8080:8080 --env-file .env visioniq:latest
       "score": 74.99,
       "riskScore": 25,
       "grade": "B",
-      "simulatedMetrics": true
+      "simulatedMetrics": true,
+      "tariffFormula": "Model Estimate: Base ₹120.00/kg + (595.7 km × ₹0.045/km = ₹26.81) + ₹11.74 handling surcharge = ₹158.55/kg (Simulated)"
     }
   ]
 }
